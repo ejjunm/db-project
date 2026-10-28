@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.prampt.assignment.AssignmentMapper">
+
+  <!-- ===================== 조회 (B-09) ===================== -->
+
+  <select id="findByProject" resultType="com.prampt.assignment.dto.AssignmentItem">
+    SELECT a.AssignmentID,
+           a.EmployeeID,
+           e.EmployeeName,
+           a.Role,
+           a.AssignStartDate,
+           a.AssignEndDate
+      FROM Assignment a
+      JOIN Employee e ON e.EmployeeID = a.EmployeeID
+     WHERE a.ProjectID = #{projectId}
+    <if test="baseDate != null">
+       AND #{baseDate} BETWEEN a.AssignStartDate AND a.AssignEndDate
+    </if>
+     ORDER BY a.AssignStartDate, a.EmployeeID, a.AssignmentID
+  </select>
+
+  <!-- 여러 직무로 투입된 직원은 한 명으로 센다 (AS-07) -->
+  <select id="countHeadcount" resultType="int">
+    SELECT COUNT(DISTINCT a.EmployeeID)
+      FROM Assignment a
+     WHERE a.ProjectID = #{projectId}
+       AND #{baseDate} BETWEEN a.AssignStartDate AND a.AssignEndDate
+  </select>
+
+  <select id="findById" resultType="com.prampt.assignment.dto.AssignmentRow">
+    SELECT AssignmentID, EmployeeID, ProjectID, Role, AssignStartDate, AssignEndDate
+      FROM Assignment
+     WHERE AssignmentID = #{assignmentId}
+  </select>
+
+  <!-- ===================== 규칙 검사 (B-10, B-11) ===================== -->
+
+  <!-- DAR-006 같은 직원·프로젝트·직무의 기간 겹침. 수정할 때는 자기 행을 뺀다 -->
+  <select id="countOverlap" resultType="int">
+    SELECT COUNT(*)
+      FROM Assignment a
+     WHERE a.EmployeeID = #{employeeId}
+       AND a.ProjectID  = #{projectId}
+       AND a.Role       = #{role}
+       AND a.AssignStartDate &lt;= #{endDate}
+       AND a.AssignEndDate   &gt;= #{startDate}
+    <if test="excludeId != null">
+       AND a.AssignmentID &lt;&gt; #{excludeId}
+    </if>
+  </select>
+
+  <!-- DAR-007 다른 직원의 PM 투입 -->
+  <select id="countOtherPm" resultType="int">
+    SELECT COUNT(*)
+      FROM Assignment a
+     WHERE a.ProjectID  = #{projectId}
+       AND a.Role       = 'PM'
+       AND a.EmployeeID &lt;&gt; #{employeeId}
+  </select>
+
+  <select id="countByParticipation" resultType="int">
+    SELECT COUNT(*)
+      FROM Assignment
+     WHERE EmployeeID = #{employeeId}
+       AND ProjectID  = #{projectId}
+  </select>
+
+  <!-- ===================== 쓰기 (B-10 ~ B-12) ===================== -->
+
+  <!-- B 메서드 #6 (참여자 확인)도 이 쿼리를 쓴다 -->
+  <select id="existsParticipation" resultType="boolean">
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM Participation
+                              WHERE EmployeeID = #{employeeId}
+                                AND ProjectID  = #{projectId})
+                THEN 1 ELSE 0 END
+      FROM dual
+  </select>
+
+  <insert id="insertParticipation">
+    INSERT INTO Participation (EmployeeID, ProjectID)
+    VALUES (#{employeeId}, #{projectId})
+  </insert>
+
+  <delete id="deleteParticipation">
+    DELETE FROM Participation
+     WHERE EmployeeID = #{employeeId}
+       AND ProjectID  = #{projectId}
+  </delete>
+
+  <!-- AssignmentID는 IDENTITY. Oracle은 대문자 컬럼명으로 생성 키를 돌려준다 -->
+  <insert id="insertAssignment" useGeneratedKeys="true" keyProperty="assignmentId" keyColumn="ASSIGNMENTID">
+    INSERT INTO Assignment (EmployeeID, ProjectID, Role, AssignStartDate, AssignEndDate)
+    VALUES (#{employeeId}, #{projectId}, #{role}, #{assignStartDate}, #{assignEndDate})
+  </insert>
+
+  <update id="updatePeriod">
+    UPDATE Assignment
+       SET AssignStartDate = #{startDate},
+           AssignEndDate   = #{endDate}
+     WHERE AssignmentID = #{assignmentId}
+  </update>
+
+  <delete id="deleteById">
+    DELETE FROM Assignment
+     WHERE AssignmentID = #{assignmentId}
+  </delete>
+
+  <!-- ===================== B 메서드 (AssignmentRuleService) ===================== -->
+
+  <!-- #3 끝나지 않은 투입 (A-15 직군 변경, A-18 퇴직 처리) -->
+  <select id="existsOpenAssignment" resultType="boolean">
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM Assignment
+                              WHERE EmployeeID = #{employeeId}
+                                AND AssignEndDate &gt;= #{today})
+                THEN 1 ELSE 0 END
+      FROM dual
+  </select>
+
+  <!-- #4 새 입사일자보다 먼저 시작한 투입 (A-15 입사일자 변경, DAR-005) -->
+  <select id="existsAssignmentBefore" resultType="boolean">
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM Assignment
+                              WHERE EmployeeID = #{employeeId}
+                                AND AssignStartDate &lt; #{date})
+                THEN 1 ELSE 0 END
+      FROM dual
+  </select>
+
+  <!-- #7 해당 프로젝트의 PM (C-11, C-12) -->
+  <select id="isProjectManager" resultType="boolean">
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM Assignment
+                              WHERE EmployeeID = #{employeeId}
+                                AND ProjectID  = #{projectId}
+                                AND Role       = 'PM')
+                THEN 1 ELSE 0 END
+      FROM dual
+  </select>
+</mapper>
