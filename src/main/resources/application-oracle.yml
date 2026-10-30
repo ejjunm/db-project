@@ -1,0 +1,15 @@
+# DB 연동을 추가할 때 oracle 프로필을 사용합니다.
+# 실제 DB 서버 버전은 Maven/JDBC 버전과 별개이며 README의 개발 기준을 따릅니다.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    driver-class-name: oracle.jdbc.OracleDriver
+  sql:
+    init:
+      mode: never
+mybatis:
+  mapper-locations: classpath:/mapper/**/*.xml
+  configuration:
+    arg-name-based-constructor-auto-mapping: true
