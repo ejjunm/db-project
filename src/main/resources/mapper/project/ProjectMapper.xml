@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.prampt.project.ProjectMapper">
+
+  <!-- 상태는 저장하지 않고 계산한다 (AS-22). 실제 종료일 = NVL(SuspendDate, EndDate) -->
+  <sql id="statusCase">
+    CASE
+      WHEN #{today} &lt; p.StartDate THEN 'PLANNED'
+      WHEN #{today} &lt;= NVL(p.SuspendDate, p.EndDate) THEN 'IN_PROGRESS'
+      WHEN p.SuspendDate IS NOT NULL THEN 'SUSPENDED'
+      ELSE 'COMPLETED'
+    END
+  </sql>
+
+  <sql id="summaryColumns">
+    p.ProjectID,
+    p.ProjectName,
+    p.CustomerID,
+    c.CustomerName,
+    p.StartDate,
+    p.EndDate,
+    p.SuspendDate,
+    NVL(p.SuspendDate, p.EndDate) AS ActualEndDate,
+    <include refid="statusCase"/> AS Status
+  </sql>
+
+  <!-- ===================== 조회 (B-01, B-02) ===================== -->
+
+  <!-- B-01. 상태 조건은 CASE 결과가 아니라 일자 조건으로 풀어 써서 일자 컬럼 인덱스를 쓸 수 있게 한다 -->
+  <select id="search" resultType="com.prampt.project.dto.ProjectSummary">
+    SELECT <include refid="summaryColumns"/>
+      FROM Project p
+      JOIN Customer c ON c.CustomerID = p.CustomerID
+    <where>
+      <if test="cond.status != null">
+        <choose>
+          <when test="cond.status.name() == 'PLANNED'">
+            AND #{today} &lt; p.StartDate
+          </when>
+          <when test="cond.status.name() == 'IN_PROGRESS'">
+            AND p.StartDate &lt;= #{today}
+            AND #{today} &lt;= NVL(p.SuspendDate, p.EndDate)
+          </when>
+          <when test="cond.status.name() == 'SUSPENDED'">
+            AND p.SuspendDate &lt; #{today}
+          </when>
+          <otherwise>
+            AND p.SuspendDate IS NULL
+            AND p.EndDate &lt; #{today}
+          </otherwise>
+        </choose>
+      </if>
+      <if test="cond.customerId != null">
+        AND p.CustomerID = #{cond.customerId}
+      </if>
+      <if test="cond.keyword != null and cond.keyword != ''">
+        AND p.ProjectName LIKE '%' || #{cond.keyword} || '%'
+      </if>
+    </where>
+     ORDER BY p.StartDate DESC, p.ProjectID
+  </select>
+
+  <select id="countByStatus" resultType="com.prampt.project.dto.StatusCount">
+    SELECT Status, COUNT(*) AS ProjectCount
+      FROM (SELECT <include refid="statusCase"/> AS Status FROM Project p)
+     GROUP BY Status
+  </select>
+
+  <select id="findById" resultType="com.prampt.project.dto.ProjectSummary">
+    SELECT <include refid="summaryColumns"/>
+      FROM Project p
+      JOIN Customer c ON c.CustomerID = p.CustomerID
+     WHERE p.ProjectID = #{projectId}
+  </select>
+
+  <select id="findRow" resultType="com.prampt.project.dto.ProjectRow">
+    SELECT ProjectID, StartDate, EndDate, SuspendDate
+      FROM Project
+     WHERE ProjectID = #{projectId}
+  </select>
+
+  <!-- flushCache: 잠금을 얻은 뒤의 조회가 MyBatis 1차 캐시가 아닌 DB 최신값을 읽도록 한다 -->
+  <select id="lockRow" resultType="com.prampt.project.dto.ProjectRow" flushCache="true">
+    SELECT ProjectID, StartDate, EndDate, SuspendDate
+      FROM Project
+     WHERE ProjectID = #{projectId}
+       FOR UPDATE
+  </select>
+
+  <!-- ===================== 쓰기 (B-03 ~ B-08) ===================== -->
+
+  <insert id="insert">
+    INSERT INTO Project (ProjectID, ProjectName, CustomerID, StartDate, EndDate)
+    VALUES (#{projectId}, #{req.projectName}, #{req.customerId}, #{req.startDate}, #{req.endDate})
+  </insert>
+
+  <update id="update">
+    UPDATE Project
+       SET ProjectName = #{req.projectName},
+           CustomerID  = #{req.customerId},
+           StartDate   = #{req.startDate},
+           EndDate     = #{req.endDate}
+     WHERE ProjectID = #{projectId}
+  </update>
+
+  <update id="updateSuspendDate">
+    UPDATE Project
+       SET SuspendDate = #{suspendDate,jdbcType=DATE}
+     WHERE ProjectID = #{projectId}
+  </update>
+
+  <delete id="delete">
+    DELETE FROM Project
+     WHERE ProjectID = #{projectId}
+  </delete>
+
+  <!-- ============ 프로젝트 단위로 투입·참여를 다루는 SQL ============ -->
+
+  <!-- B-04 DAR-005: 프로젝트 일자를 바꿀 때 새 기간을 벗어나는 투입 -->
+  <select id="countAssignmentsOutside" resultType="int">
+    SELECT COUNT(*)
+      FROM Assignment a
+     WHERE a.ProjectID = #{projectId}
+       AND (a.AssignStartDate &lt; #{startDate} OR a.AssignEndDate &gt; #{actualEndDate})
+  </select>
+
+  <!-- B-05 등록 취소: 투입 → 참여 → 프로젝트 순서로 삭제 (DAR-020) -->
+  <delete id="deleteAssignments">
+    DELETE FROM Assignment
+     WHERE ProjectID = #{projectId}
+  </delete>
+
+  <delete id="deleteParticipations">
+    DELETE FROM Participation
+     WHERE ProjectID = #{projectId}
+  </delete>
+
+  <!-- B-06·07 중단 정리 1: 중단일자보다 늦게 시작하는 투입 삭제 -->
+  <delete id="deleteAssignmentsStartingAfter">
+    DELETE FROM Assignment
+     WHERE ProjectID = #{projectId}
+       AND AssignStartDate &gt; #{date}
+  </delete>
+
+  <!-- B-06·07 중단 정리 2: 중단일자 이후까지 이어지는 투입은 중단일자에 종료 -->
+  <update id="trimAssignmentsEndingAfter">
+    UPDATE Assignment
+       SET AssignEndDate = #{date}
+     WHERE ProjectID = #{projectId}
+       AND AssignEndDate &gt; #{date}
+  </update>
+
+  <!-- B-06·07 중단 정리 3: 투입이 하나도 남지 않은 참여 삭제 (DAR-020) -->
+  <delete id="deleteEmptyParticipations">
+    DELETE FROM Participation pa
+     WHERE pa.ProjectID = #{projectId}
+       AND NOT EXISTS (SELECT 1 FROM Assignment a
+                        WHERE a.EmployeeID = pa.EmployeeID
+                          AND a.ProjectID  = pa.ProjectID)
+  </delete>
+
+  <!-- ===================== B 메서드 (ProjectRuleService) ===================== -->
+
+  <!-- #8 고객사 담당자가 프로젝트 발주처 소속 (C-12, DAR-009) -->
+  <select id="isCustomerContact" resultType="boolean">
+    SELECT CASE WHEN EXISTS (SELECT 1
+                               FROM Project p
+                               JOIN CustomerContact cc ON cc.CustomerID = p.CustomerID
+                              WHERE p.ProjectID  = #{projectId}
+                                AND cc.ContactID = #{contactId})
+                THEN 1 ELSE 0 END
+      FROM dual
+  </select>
+
+  <!-- 실제 종료일 (C-12 평가 시점, DAR-014) -->
+  <select id="findActualEndDate" resultType="java.time.LocalDate">
+    SELECT NVL(SuspendDate, EndDate)
+      FROM Project
+     WHERE ProjectID = #{projectId}
+  </select>
+</mapper>
