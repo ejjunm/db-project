@@ -1,0 +1,8 @@
+# 시드용 암호화 값 생성 도구 (A-공통7) 전용 프로필.
+# 웹 서버와 DB 연결 없이 SeedCryptoTool만 실행하고 끝납니다.
+spring:
+  main:
+    web-application-type: none
+    banner-mode: off
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration

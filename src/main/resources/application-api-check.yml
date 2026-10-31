@@ -1,0 +1,7 @@
+server:
+  address: 127.0.0.1
+springdoc:
+  override-with-generic-response: false
+  paths-to-match: /api/**
+  swagger-ui:
+    path: /swagger-ui.html

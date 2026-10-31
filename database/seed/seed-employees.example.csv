@@ -1,0 +1,4 @@
+email,rrn,password
+# 예시입니다. 실제 시드 직원으로 바꿔 쓰세요. 주민번호는 가짜 값을 쓰세요.
+manager01@prampt.co.kr,800101-1000001,Manager123!
+employee01@prampt.co.kr,950312-2000002,Employee123!
