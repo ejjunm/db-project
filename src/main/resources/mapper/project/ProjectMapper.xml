@@ -26,7 +26,11 @@
 
   <!-- ===================== 조회 (B-01, B-02) ===================== -->
 
-  <!-- B-01. 상태 조건은 CASE 결과가 아니라 일자 조건으로 풀어 써서 일자 컬럼 인덱스를 쓸 수 있게 한다 -->
+  <!--
+    B-01. 상태 조건은 CASE 결과를 비교하지 않고 일자 조건으로 풀어 쓴다.
+    컬럼을 그대로 비교하는 형태라 조건이 단순하고, 날짜 인덱스가 생기면 바로 쓸 수 있다.
+    (대량 데이터 실험 결과 이 규모에서는 Project 전체 읽기가 가장 싸서 날짜 인덱스는 두지 않았다: database/perf/RESULTS.md)
+  -->
   <select id="search" resultType="com.prampt.project.dto.ProjectSummary">
     SELECT <include refid="summaryColumns"/>
       FROM Project p
@@ -87,6 +91,18 @@
        FOR UPDATE
   </select>
 
+  <!--
+    투입ID로 그 투입의 프로젝트를 바로 잠근다. 잠그는 대상은 FROM 의 Project 행뿐이다.
+    "투입 조회 → 프로젝트 잠금 → 투입 다시 조회" 세 번을 "잠금 → 투입 조회" 두 번으로 줄인다.
+    투입의 프로젝트는 바뀌지 않으므로 잠근 뒤 투입을 읽으면 그 사이 변경도 막힌다.
+  -->
+  <select id="lockRowByAssignment" resultType="com.prampt.project.dto.ProjectRow" flushCache="true">
+    SELECT p.ProjectID, p.StartDate, p.EndDate, p.SuspendDate
+      FROM Project p
+     WHERE p.ProjectID = (SELECT a.ProjectID FROM Assignment a WHERE a.AssignmentID = #{assignmentId})
+       FOR UPDATE
+  </select>
+
   <!-- ===================== 쓰기 (B-03 ~ B-08) ===================== -->
 
   <insert id="insert">
@@ -116,12 +132,14 @@
 
   <!-- ============ 프로젝트 단위로 투입·참여를 다루는 SQL ============ -->
 
-  <!-- B-04 DAR-005: 프로젝트 일자를 바꿀 때 새 기간을 벗어나는 투입 -->
-  <select id="countAssignmentsOutside" resultType="int">
-    SELECT COUNT(*)
-      FROM Assignment a
-     WHERE a.ProjectID = #{projectId}
-       AND (a.AssignStartDate &lt; #{startDate} OR a.AssignEndDate &gt; #{actualEndDate})
+  <!-- B-04 DAR-005: 프로젝트 일자를 바꿀 때 새 기간을 벗어나는 투입이 있는지. 하나만 찾으면 되므로 EXISTS -->
+  <select id="existsAssignmentsOutside" resultType="boolean">
+    SELECT CASE WHEN EXISTS (SELECT 1
+                               FROM Assignment a
+                              WHERE a.ProjectID = #{projectId}
+                                AND (a.AssignStartDate &lt; #{startDate} OR a.AssignEndDate &gt; #{actualEndDate}))
+                THEN 1 ELSE 0 END
+      FROM dual
   </select>
 
   <!-- B-05 등록 취소: 투입 → 참여 → 프로젝트 순서로 삭제 (DAR-020) -->

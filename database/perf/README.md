@@ -26,6 +26,7 @@
 4. **규칙 확인** (`prampt_perf`): `02_check_rules.sql` → 위반 건수가 모두 0인지 확인
 5. **실행 계획 측정** (`prampt_perf`): `03_explain_b_queries.sql` → B 주요 SQL 12개의 실행 계획과 읽은 블록 수(Buffers). 인덱스를 바꾼 뒤 다시 실행해서 비교
 6. **인덱스 후보 실험** (`prampt_perf`): `04_index_candidates.sql` → 후보 인덱스를 하나씩 만들어 측정하고 지움. 결과와 결론은 [RESULTS.md](RESULTS.md)
+7. **SQL 튜닝 전후 비교** (`prampt_perf`): `05_sql_tuning_compare.sql` → API마다 보내는 SQL 수와 블록 수를 고치기 전후로 비교하고, 바뀐 인원 수 계산이 모든 프로젝트에서 같은지 확인
 
 SQL Developer 접속 정보는 시연용과 같고(`localhost:1522`, 서비스 이름 `FREEPDB1`) 사용자 이름만 `prampt_perf`, 비밀번호는 `prampt`입니다.
 
