@@ -12,6 +12,8 @@
 --   Predicate   access = 인덱스로 찾은 조건 / filter = 읽은 뒤 걸러낸 조건
 --
 -- 쿼리 결과 행은 TERMOUT OFF로 숨기고 실행 계획만 출력한다.
+-- 각 쿼리는 두 번 실행하고 두 번째 실행을 측정한다 (첫 실행의 하드 파싱·블록 정리 영향 제거,
+-- 인덱스를 막 바꾼 직후 실행 계획을 못 가져오는 문제 방지).
 -- 쿼리는 매퍼 XML(ProjectMapper.xml, AssignmentMapper.xml)의 SQL과 같은 조건을 쓴다.
 -- 인덱스를 바꾼 뒤 다시 실행해서 Buffers를 비교한다.
 -- ============================================================
@@ -22,6 +24,8 @@ SET PAGESIZE 0
 SET FEEDBACK OFF
 SET DEFINE OFF
 SET TRIMSPOOL ON
+-- 한 번에 가져오는 행 수. 기본값(15)이면 가져올 때마다 같은 블록을 다시 읽어 Buffers가 부풀려진다
+SET ARRAYSIZE 500
 
 VARIABLE today VARCHAR2(10)
 VARIABLE pid   VARCHAR2(8)
@@ -64,6 +68,12 @@ SELECT /*+ GATHER_PLAN_STATISTICS */ p.ProjectID, p.ProjectName, c.CustomerName,
  WHERE p.StartDate <= TO_DATE(:today, 'YYYY-MM-DD')
    AND TO_DATE(:today, 'YYYY-MM-DD') <= NVL(p.SuspendDate, p.EndDate)
  ORDER BY p.StartDate DESC, p.ProjectID;
+SELECT /*+ GATHER_PLAN_STATISTICS */ p.ProjectID, p.ProjectName, c.CustomerName, p.StartDate, p.EndDate, p.SuspendDate
+  FROM Project p
+  JOIN Customer c ON c.CustomerID = p.CustomerID
+ WHERE p.StartDate <= TO_DATE(:today, 'YYYY-MM-DD')
+   AND TO_DATE(:today, 'YYYY-MM-DD') <= NVL(p.SuspendDate, p.EndDate)
+ ORDER BY p.StartDate DESC, p.ProjectID;
 SET TERMOUT ON
 SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY_CURSOR(NULL, NULL, 'ALLSTATS LAST'));
 
@@ -72,6 +82,15 @@ PROMPT ################################################################
 PROMPT Q02 상태별 건수 (ProjectMapper.countByStatus)
 PROMPT ################################################################
 SET TERMOUT OFF
+SELECT /*+ GATHER_PLAN_STATISTICS */ Status, COUNT(*)
+  FROM (SELECT CASE
+                   WHEN TO_DATE(:today, 'YYYY-MM-DD') < p.StartDate THEN 'PLANNED'
+                   WHEN TO_DATE(:today, 'YYYY-MM-DD') <= NVL(p.SuspendDate, p.EndDate) THEN 'IN_PROGRESS'
+                   WHEN p.SuspendDate IS NOT NULL THEN 'SUSPENDED'
+                   ELSE 'COMPLETED'
+               END AS Status
+          FROM Project p)
+ GROUP BY Status;
 SELECT /*+ GATHER_PLAN_STATISTICS */ Status, COUNT(*)
   FROM (SELECT CASE
                    WHEN TO_DATE(:today, 'YYYY-MM-DD') < p.StartDate THEN 'PLANNED'
@@ -93,6 +112,10 @@ SELECT /*+ GATHER_PLAN_STATISTICS */ p.ProjectID, p.ProjectName, c.CustomerName
   FROM Project p
   JOIN Customer c ON c.CustomerID = p.CustomerID
  WHERE p.CustomerID = :cust;
+SELECT /*+ GATHER_PLAN_STATISTICS */ p.ProjectID, p.ProjectName, c.CustomerName
+  FROM Project p
+  JOIN Customer c ON c.CustomerID = p.CustomerID
+ WHERE p.CustomerID = :cust;
 SET TERMOUT ON
 SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY_CURSOR(NULL, NULL, 'ALLSTATS LAST'));
 
@@ -101,6 +124,10 @@ PROMPT ################################################################
 PROMPT Q04 프로젝트 상세 (ProjectMapper.findById)
 PROMPT ################################################################
 SET TERMOUT OFF
+SELECT /*+ GATHER_PLAN_STATISTICS */ p.ProjectID, p.ProjectName, c.CustomerName
+  FROM Project p
+  JOIN Customer c ON c.CustomerID = p.CustomerID
+ WHERE p.ProjectID = :pid;
 SELECT /*+ GATHER_PLAN_STATISTICS */ p.ProjectID, p.ProjectName, c.CustomerName
   FROM Project p
   JOIN Customer c ON c.CustomerID = p.CustomerID
@@ -118,6 +145,11 @@ SELECT /*+ GATHER_PLAN_STATISTICS */ a.AssignmentID, a.EmployeeID, e.EmployeeNam
   JOIN Employee e ON e.EmployeeID = a.EmployeeID
  WHERE a.ProjectID = :pid
    AND TO_DATE(:today, 'YYYY-MM-DD') BETWEEN a.AssignStartDate AND a.AssignEndDate;
+SELECT /*+ GATHER_PLAN_STATISTICS */ a.AssignmentID, a.EmployeeID, e.EmployeeName, a.Role, a.AssignStartDate, a.AssignEndDate
+  FROM Assignment a
+  JOIN Employee e ON e.EmployeeID = a.EmployeeID
+ WHERE a.ProjectID = :pid
+   AND TO_DATE(:today, 'YYYY-MM-DD') BETWEEN a.AssignStartDate AND a.AssignEndDate;
 SET TERMOUT ON
 SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY_CURSOR(NULL, NULL, 'ALLSTATS LAST'));
 
@@ -130,6 +162,10 @@ SELECT /*+ GATHER_PLAN_STATISTICS */ COUNT(DISTINCT a.EmployeeID)
   FROM Assignment a
  WHERE a.ProjectID = :pid
    AND TO_DATE(:today, 'YYYY-MM-DD') BETWEEN a.AssignStartDate AND a.AssignEndDate;
+SELECT /*+ GATHER_PLAN_STATISTICS */ COUNT(DISTINCT a.EmployeeID)
+  FROM Assignment a
+ WHERE a.ProjectID = :pid
+   AND TO_DATE(:today, 'YYYY-MM-DD') BETWEEN a.AssignStartDate AND a.AssignEndDate;
 SET TERMOUT ON
 SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY_CURSOR(NULL, NULL, 'ALLSTATS LAST'));
 
@@ -138,6 +174,13 @@ PROMPT ################################################################
 PROMPT Q07 기간 겹침 검사 DAR-006 (AssignmentMapper.countOverlap)
 PROMPT ################################################################
 SET TERMOUT OFF
+SELECT /*+ GATHER_PLAN_STATISTICS */ COUNT(*)
+  FROM Assignment a
+ WHERE a.EmployeeID = :emp
+   AND a.ProjectID  = :pid
+   AND a.Role       = :role
+   AND a.AssignStartDate <= DATE '2027-12-31'
+   AND a.AssignEndDate   >= DATE '2026-01-01';
 SELECT /*+ GATHER_PLAN_STATISTICS */ COUNT(*)
   FROM Assignment a
  WHERE a.EmployeeID = :emp
@@ -158,6 +201,11 @@ SELECT /*+ GATHER_PLAN_STATISTICS */ COUNT(*)
  WHERE a.ProjectID  = :pid
    AND a.Role       = 'PM'
    AND a.EmployeeID <> :emp;
+SELECT /*+ GATHER_PLAN_STATISTICS */ COUNT(*)
+  FROM Assignment a
+ WHERE a.ProjectID  = :pid
+   AND a.Role       = 'PM'
+   AND a.EmployeeID <> :emp;
 SET TERMOUT ON
 SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY_CURSOR(NULL, NULL, 'ALLSTATS LAST'));
 
@@ -166,6 +214,12 @@ PROMPT ################################################################
 PROMPT Q09 직원의 끝나지 않은 투입 (AssignmentMapper.existsOpenAssignment)
 PROMPT ################################################################
 SET TERMOUT OFF
+SELECT /*+ GATHER_PLAN_STATISTICS */ CASE WHEN EXISTS (
+         SELECT 1 FROM Assignment
+          WHERE EmployeeID = :emp
+            AND AssignEndDate >= TO_DATE(:today, 'YYYY-MM-DD'))
+       THEN 1 ELSE 0 END
+  FROM dual;
 SELECT /*+ GATHER_PLAN_STATISTICS */ CASE WHEN EXISTS (
          SELECT 1 FROM Assignment
           WHERE EmployeeID = :emp
@@ -187,6 +241,13 @@ SELECT /*+ GATHER_PLAN_STATISTICS */ CASE WHEN EXISTS (
             AND Role       = 'PM')
        THEN 1 ELSE 0 END
   FROM dual;
+SELECT /*+ GATHER_PLAN_STATISTICS */ CASE WHEN EXISTS (
+         SELECT 1 FROM Assignment
+          WHERE EmployeeID = :pm
+            AND ProjectID  = :pid
+            AND Role       = 'PM')
+       THEN 1 ELSE 0 END
+  FROM dual;
 SET TERMOUT ON
 SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY_CURSOR(NULL, NULL, 'ALLSTATS LAST'));
 
@@ -199,6 +260,10 @@ SELECT /*+ GATHER_PLAN_STATISTICS */ CASE WHEN EXISTS (
          SELECT 1 FROM Evaluation WHERE ProjectID = :pid)
        THEN 1 ELSE 0 END
   FROM dual;
+SELECT /*+ GATHER_PLAN_STATISTICS */ CASE WHEN EXISTS (
+         SELECT 1 FROM Evaluation WHERE ProjectID = :pid)
+       THEN 1 ELSE 0 END
+  FROM dual;
 SET TERMOUT ON
 SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY_CURSOR(NULL, NULL, 'ALLSTATS LAST'));
 
@@ -207,6 +272,10 @@ PROMPT ################################################################
 PROMPT Q12 특정 날짜에 투입 중인 전체 목록 (C 담당 이력 조회, B 테이블 사용)
 PROMPT ################################################################
 SET TERMOUT OFF
+SELECT /*+ GATHER_PLAN_STATISTICS */ a.EmployeeID, e.EmployeeName, a.ProjectID, a.Role, a.AssignStartDate, a.AssignEndDate
+  FROM Assignment a
+  JOIN Employee e ON e.EmployeeID = a.EmployeeID
+ WHERE TO_DATE(:today, 'YYYY-MM-DD') BETWEEN a.AssignStartDate AND a.AssignEndDate;
 SELECT /*+ GATHER_PLAN_STATISTICS */ a.EmployeeID, e.EmployeeName, a.ProjectID, a.Role, a.AssignStartDate, a.AssignEndDate
   FROM Assignment a
   JOIN Employee e ON e.EmployeeID = a.EmployeeID
