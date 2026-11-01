@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class StubProjectIdGenerator implements ProjectIdGenerator {
     // DB 스크립트는 'PRJ', 분담표는 '프로젝트'. 합의되면 맞춥니다.
-    private static final String COUNTER_TYPE = "PRJ";
+    private static final String COUNTER_TYPE = "프로젝트";
     private static final int MAX_NO = 999;
 
     private final StubMapper mapper;

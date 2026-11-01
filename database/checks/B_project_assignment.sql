@@ -14,12 +14,17 @@
 -- 쓰기(DML) 확인은 SAVEPOINT 안에서 하고 ROLLBACK 하므로 시드 데이터는 그대로 남는다.
 -- ============================================================
 
+-- 예상하지 못한 SQL 오류가 발생하면 실행을 중단합니다.
+WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
+
 SET PAGESIZE 200
 SET LINESIZE 200
 SET FEEDBACK ON
+SET DEFINE OFF
+SET SQLBLANKLINES ON
 
 VARIABLE today VARCHAR2(10)
-EXEC :today := '2026-10-24';
+EXEC :today := '2026-11-05';
 
 
 -- ============================================================
@@ -30,7 +35,7 @@ EXEC :today := '2026-10-24';
 
 PROMPT
 PROMPT [B-01] 프로젝트 목록 + 상태
-PROMPT 기대: P2025001 종료 / P2026001 수행 중 / P2026002 종료 / P2026003 중단 / P2026004 예정
+PROMPT 기대: 수행 중 P2026001·P2026004~P2026007 / 종료 P2025001·P2026002·P2026008·P2026009 / 중단 P2026003 / 예정 P2027001·P2027002
 
 SELECT p.ProjectID,
        p.ProjectName,
@@ -51,7 +56,7 @@ SELECT p.ProjectID,
 
 PROMPT
 PROMPT [B-01] 상태별 건수 (SFR-003-04 수행 중 프로젝트 수)
-PROMPT 기대: 수행 중 1 / 예정 1 / 종료 2 / 중단 1
+PROMPT 기대: 수행 중 5 / 예정 2 / 종료 4 / 중단 1
 
 SELECT Status, COUNT(*) AS ProjectCount
   FROM (
@@ -68,7 +73,7 @@ SELECT Status, COUNT(*) AS ProjectCount
 
 PROMPT
 PROMPT [B-01] 검색 조건 예: 수행 중 + 고객사 + 키워드 (매퍼에서는 <where><if>로 동적 조립)
-PROMPT 기대: P2026001 1건
+PROMPT 기대: P2026001, P2026004 총 2건
 
 SELECT p.ProjectID, p.ProjectName
   FROM Project p
@@ -83,7 +88,7 @@ SELECT p.ProjectID, p.ProjectName
 
 PROMPT
 PROMPT [B-02] 프로젝트 상세 + 평가 등록 여부
-PROMPT 기대: P2026002 HasEvaluation = 1, 나머지 0
+PROMPT 기대: P2026002, P2026008 HasEvaluation = 1, 나머지 0
 
 SELECT p.ProjectID,
        p.ProjectName,
@@ -127,27 +132,27 @@ SELECT COUNT(DISTINCT a.EmployeeID) AS CurrentHeadcount
 -- ============================================================
 -- [B-03] 프로젝트 등록 - 채번 (AS-17, A-공통4)
 -- 실제 채번은 A의 채번 서비스가 한다. 여기서는 순서만 확인한다.
--- CounterType 값은 스크립트('PRJ')와 분담표('프로젝트')가 아직 다르다. 합의 후 수정.
+-- CounterType은 DB 및 Java 채번 코드와 동일한 '프로젝트'를 사용합니다.
 -- ============================================================
 
 PROMPT
 PROMPT [B-03] 채번 → 등록을 한 트랜잭션으로 (확인 후 ROLLBACK)
-PROMPT 기대: 다음 번호 P2026005
+PROMPT 기대: 다음 번호 P2026010 (검사 후 LastNo는 9로 복구)
 
 SAVEPOINT b03;
 
 SELECT LastNo
   FROM IdCounter
- WHERE CounterType = 'PRJ' AND CounterYear = 2026
+ WHERE CounterType = '프로젝트' AND CounterYear = 2026
    FOR UPDATE;
 
 UPDATE IdCounter
    SET LastNo = LastNo + 1
- WHERE CounterType = 'PRJ' AND CounterYear = 2026;
+ WHERE CounterType = '프로젝트' AND CounterYear = 2026;
 
 SELECT 'P' || 2026 || LPAD(LastNo, 3, '0') AS NextProjectID
   FROM IdCounter
- WHERE CounterType = 'PRJ' AND CounterYear = 2026;
+ WHERE CounterType = '프로젝트' AND CounterYear = 2026;
 
 ROLLBACK TO SAVEPOINT b03;
 
@@ -186,7 +191,7 @@ SELECT COUNT(*) AS SuspendOutOfRange
 
 PROMPT
 PROMPT [B-05] 취소 가능 여부: 오늘 < 착수일자
-PROMPT 기대: P2026004 만 1
+PROMPT 기대: P2027001, P2027002만 1
 
 SELECT p.ProjectID,
        CASE WHEN TO_DATE(:today, 'YYYY-MM-DD') < p.StartDate THEN 1 ELSE 0 END AS Cancellable
@@ -195,13 +200,13 @@ SELECT p.ProjectID,
 
 PROMPT
 PROMPT [B-05] 투입 → 참여 → 프로젝트 순서로 삭제 (확인 후 ROLLBACK)
-PROMPT 기대: 각 0행, 0행, 1행 삭제
+PROMPT 기대: P2027001의 투입 4행, 참여 4행, 프로젝트 1행 삭제 후 복구
 
 SAVEPOINT b05;
 
-DELETE FROM Assignment    WHERE ProjectID = 'P2026004';
-DELETE FROM Participation WHERE ProjectID = 'P2026004';
-DELETE FROM Project       WHERE ProjectID = 'P2026004'
+DELETE FROM Assignment    WHERE ProjectID = 'P2027001';
+DELETE FROM Participation WHERE ProjectID = 'P2027001';
+DELETE FROM Project       WHERE ProjectID = 'P2027001'
                             AND TO_DATE(:today, 'YYYY-MM-DD') < StartDate;
 
 ROLLBACK TO SAVEPOINT b05;
@@ -311,7 +316,7 @@ VARIABLE assignmentId    NUMBER
 
 PROMPT
 PROMPT [B-10] DAR-008 투입 대상: 개발 직군 + 재직 (A 메서드 #1)
-PROMPT 기대: 20260002(퇴직) 0 / 20260003(마케팅) 0 / 20260004(연구개발) 0 / 나머지 개발 재직 1
+PROMPT 기대: 재직 개발 직원 22명은 1 / 퇴직 또는 비개발 직원 8명은 0
 
 SELECT e.EmployeeID, e.EmployeeName, e.JobGroup, e.EmploymentStatus,
        CASE WHEN e.JobGroup = '개발' AND e.EmploymentStatus = '재직' THEN 1 ELSE 0 END AS Assignable
@@ -389,25 +394,25 @@ SELECT COUNT(*) AS OtherPmCount
 
 PROMPT
 PROMPT [B-10] 정상 등록 흐름 (확인 후 ROLLBACK)
-PROMPT 20250001 을 P2026004(예정) 에 프로그래머로 → 참여가 없으므로 참여 1행 + 투입 1행
+PROMPT 20250001 을 P2027002(예정) 에 프로그래머로 → 기존 참여가 없으므로 참여 1행 + 투입 1행 추가, 조회 결과 총 5행
 
 SAVEPOINT b10;
 
-SELECT ProjectID FROM Project WHERE ProjectID = 'P2026004' FOR UPDATE;
+SELECT ProjectID FROM Project WHERE ProjectID = 'P2027002' FOR UPDATE;
 
 INSERT INTO Participation (EmployeeID, ProjectID)
-SELECT '20250001', 'P2026004'
+SELECT '20250001', 'P2027002'
   FROM dual
  WHERE NOT EXISTS (SELECT 1 FROM Participation
-                    WHERE EmployeeID = '20250001' AND ProjectID = 'P2026004');
+                    WHERE EmployeeID = '20250001' AND ProjectID = 'P2027002');
 
 INSERT INTO Assignment (EmployeeID, ProjectID, Role, AssignStartDate, AssignEndDate)
-VALUES ('20250001', 'P2026004', '프로그래머', DATE '2026-11-01', DATE '2027-01-31');
+VALUES ('20250001', 'P2027002', '프로그래머', DATE '2027-02-01', DATE '2027-05-31');
 
 SELECT pa.EmployeeID, pa.ProjectID, a.Role, a.AssignStartDate, a.AssignEndDate
   FROM Participation pa
   JOIN Assignment a ON a.EmployeeID = pa.EmployeeID AND a.ProjectID = pa.ProjectID
- WHERE pa.ProjectID = 'P2026004';
+ WHERE pa.ProjectID = 'P2027002';
 
 ROLLBACK TO SAVEPOINT b10;
 
@@ -439,7 +444,7 @@ SELECT COUNT(*) AS OverlapCount
 
 PROMPT
 PROMPT [B-12] 취소 가능 여부 + 그 참여의 마지막 투입인지
-PROMPT 기대: 시드에는 시작 전 투입이 없으므로 Cancellable 모두 0
+PROMPT 기대: Cancellable=1은 총 9건 (P2026007의 20260020 및 2027년 프로젝트 8건)
 
 SELECT a.AssignmentID, a.EmployeeID, a.ProjectID, a.Role, a.AssignStartDate,
        CASE WHEN TO_DATE(:today, 'YYYY-MM-DD') < a.AssignStartDate THEN 1 ELSE 0 END AS Cancellable,
@@ -457,7 +462,7 @@ SELECT a.AssignmentID, a.EmployeeID, a.ProjectID, a.Role, a.AssignStartDate,
 
 PROMPT
 PROMPT [B 메서드 #3] 끝나지 않은 투입이 있는 직원 (A-15 직군 변경, A-18 퇴직 처리)
-PROMPT 기대: 20240001, 20240002, 20250001, 20260001 (P2026001 투입 중)
+PROMPT 기대: 총 22명 (20240001, 20240002, 20250001, 20260001, 20260005~20260022)
 
 SELECT DISTINCT a.EmployeeID
   FROM Assignment a
@@ -466,7 +471,7 @@ SELECT DISTINCT a.EmployeeID
 
 PROMPT
 PROMPT [B 메서드 #4] 새 입사일자보다 먼저 시작한 투입이 있는지 (A-15 입사일자 변경, DAR-005)
-PROMPT 기대: 20250001 의 입사일을 2025-08-01 로 바꾸면 0 / 2026-03-01 로 바꾸면 1
+PROMPT 기대: 20250001의 입사일을 2025-08-01로 바꾸면 0건 / 2026-03-01로 바꾸면 2건
 
 SELECT COUNT(*) AS AssignmentsBeforeHire
   FROM Assignment a
