@@ -35,6 +35,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CommonApiIntegrationTest {
     @Autowired MockMvc mvc;
 
+    @Test void demoLoginIsNotExposedByNormalApplication() throws Exception {
+        mvc.perform(get("/api/demo/session")).andExpect(status().isNotFound());
+        mvc.perform(post("/api/demo/session/MANAGER")).andExpect(status().isNotFound());
+    }
+
     // 이 컨트롤러는 src/test에만 존재하며 배포 JAR에는 포함되지 않습니다.
     @RestController
     @TestComponent
