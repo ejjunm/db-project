@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- A 담당: Employee -->
+<mapper namespace="com.prampt.employee.EmployeeMapper">
+
+  <!-- A-02. LoginID는 소문자로만 저장(CK_Employee_LoginID)하므로 서비스에서 소문자로 바꾼 값으로 비교 -->
+  <select id="existsLoginId" resultType="boolean">
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM Employee WHERE LoginID = #{loginId})
+                THEN 1 ELSE 0 END
+      FROM dual
+  </select>
+
+  <!-- A-01. 권한=일반직원, 재직 여부=재직, 기술등급=NULL (DAR-021). CreatedAt·UpdatedAt은 DEFAULT SYSDATE.
+       중복은 제약조건으로 막음: PK_Employee(직원번호), UQ_Employee_LoginID, UQ_Employee_RRNHash -->
+  <insert id="insert">
+    INSERT INTO Employee (
+        EmployeeID, LoginID, Password, EmployeeName,
+        RRN_Encrypted, RRN_Hash,
+        FinalEducation, HireDate, JobGroup,
+        AuthLevel, TechGrade, EmploymentStatus
+    ) VALUES (
+        #{employeeId}, #{loginId}, #{password}, #{employeeName},
+        #{rrnEncrypted}, #{rrnHash},
+        #{finalEducation}, #{hireDate}, #{jobGroup},
+        '일반직원', NULL, '재직'
+    )
+  </insert>
+
+  <!-- A-03 -->
+  <select id="findLoginAccount" resultType="com.prampt.employee.dto.LoginAccount">
+    SELECT EmployeeID, EmployeeName, Password, AuthLevel, EmploymentStatus
+      FROM Employee
+     WHERE LoginID = #{loginId}
+  </select>
+
+  <!-- 메서드 #1. 개발 직군 + 재직이면 투입 가능 (DAR-008), 입사일자는 투입 시작일 검사용 (DAR-005) -->
+  <select id="findAssignable" resultType="com.prampt.stub.EmployeeRules$AssignableEmployee">
+    SELECT EmployeeID,
+           HireDate,
+           CASE WHEN JobGroup = '개발' AND EmploymentStatus = '재직' THEN 1 ELSE 0 END AS Assignable
+      FROM Employee
+     WHERE EmployeeID = #{employeeId}
+  </select>
+
+  <!-- 메서드 #9. 없는 직원이면 NULL -->
+  <select id="findEmploymentStatus" resultType="string">
+    SELECT EmploymentStatus
+      FROM Employee
+     WHERE EmployeeID = #{employeeId}
+  </select>
+</mapper>

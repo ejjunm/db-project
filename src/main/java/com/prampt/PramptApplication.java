@@ -9,3 +9,4 @@ public class PramptApplication {
         SpringApplication.run(PramptApplication.class, args);
     }
 }
+ 

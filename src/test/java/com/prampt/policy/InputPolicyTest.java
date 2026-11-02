@@ -6,6 +6,7 @@ import com.prampt.auth.dto.SignupRequest;
 import com.prampt.career.CareerPolicy;
 import com.prampt.career.CareerPolicy.Period;
 import com.prampt.common.BusinessException;
+import com.prampt.common.code.CodeValues;
 import com.prampt.employee.EmployeeIdPolicy;
 import com.prampt.employee.dto.HrUpdateRequest;
 import java.time.LocalDate;
@@ -74,6 +75,14 @@ class InputPolicyTest {
         expect("SER-002", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "abcd1234", "20260001", "9001011234567").checked());
         expect("DAR-002", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "Abcd123!", "20260001", "900101-123").checked());
         expect("SFR-001-03", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "Abcd123!", "20250001", "9001011234567").checked());
+    }
+
+    @Test void codeValuesMatchDbDefinition() {
+        assertTrue("고졸 이하".matches(CodeValues.FINAL_EDUCATION));
+        assertFalse("고졸".matches(CodeValues.FINAL_EDUCATION));
+        assertTrue("특급".matches(CodeValues.TECH_GRADE));
+        assertFalse("최고급".matches(CodeValues.TECH_GRADE));
+        assertTrue("연구개발".matches(CodeValues.JOB_GROUP));
     }
 
     @Test void hrUpdateChecked() {

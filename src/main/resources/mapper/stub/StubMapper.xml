@@ -1,35 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- 임시 구현 전용 (A 채번, A 메서드 #1, C 메서드 #5). 실제 구현이 나오면 지웁니다. -->
+<!-- 임시 구현 전용 (C 메서드 #5). 실제 구현이 나오면 지웁니다. A 채번·메서드 #1은 실제 구현으로 교체됨 -->
 <mapper namespace="com.prampt.stub.StubMapper">
-
-  <select id="lockCounter" resultType="int" flushCache="true">
-    SELECT LastNo
-      FROM IdCounter
-     WHERE CounterType = #{counterType}
-       AND CounterYear = #{counterYear}
-       FOR UPDATE
-  </select>
-
-  <insert id="insertCounter">
-    INSERT INTO IdCounter (CounterType, CounterYear, LastNo)
-    VALUES (#{counterType}, #{counterYear}, 0)
-  </insert>
-
-  <update id="increaseCounter">
-    UPDATE IdCounter
-       SET LastNo = LastNo + 1
-     WHERE CounterType = #{counterType}
-       AND CounterYear = #{counterYear}
-  </update>
-
-  <select id="findAssignableEmployee" resultType="com.prampt.stub.EmployeeRules$AssignableEmployee">
-    SELECT EmployeeID,
-           HireDate,
-           CASE WHEN JobGroup = '개발' AND EmploymentStatus = '재직' THEN 1 ELSE 0 END AS Assignable
-      FROM Employee
-     WHERE EmployeeID = #{employeeId}
-  </select>
 
   <select id="existsEvaluation" resultType="boolean">
     SELECT CASE WHEN EXISTS (SELECT 1 FROM Evaluation WHERE ProjectID = #{projectId})

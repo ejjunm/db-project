@@ -13,12 +13,12 @@ import org.springframework.http.HttpStatus;
  * 직원번호는 입사연도가 바뀌어도 그대로입니다.
  */
 public record HrUpdateRequest(
-    String techGrade,
+    @Pattern(regexp = CodeValues.TECH_GRADE) String techGrade,
     String rrn,
     LocalDate hireDate,
     @Pattern(regexp = CodeValues.JOB_GROUP) String jobGroup
 ) {
-    /** 하나도 안 보냈으면 400, 주민번호는 숫자 13자리로 정리. techGrade 코드값은 코드 정의서 확정 후 검사 추가. */
+    /** 하나도 안 보냈으면 400, 주민번호는 숫자 13자리로 정리. */
     public HrUpdateRequest checked() {
         if (techGrade == null && rrn == null && hireDate == null && jobGroup == null) {
             throw new BusinessException("SER-005", HttpStatus.BAD_REQUEST, "변경할 항목을 하나 이상 보내세요.");
