@@ -48,4 +48,147 @@
       FROM Employee
      WHERE EmployeeID = #{employeeId}
   </select>
+  <!-- ===================== A-공통5 총 경력 (개월) =====================
+       총 경력 = 입사 전 경력 합 + 입사일부터 오늘까지 (AS-02, 저장하지 않고 계산)
+       퇴직자는 퇴직일자가 없어 계산하지 않고 NULL (AS-04)
+       조건: FROM 절의 Employee 별칭이 e 이고, 파라미터 today(LocalDate)가 있어야 함
+       다른 매퍼에서: <include refid="com.prampt.employee.EmployeeMapper.totalCareerMonths"/> AS TotalCareerMonths
+       Career 조회는 IDX_Career_Employee 인덱스 사용 -->
+  <sql id="totalCareerMonths">
+    CASE
+      WHEN e.EmploymentStatus = '퇴직' THEN NULL
+      ELSE FLOOR(
+             NVL((SELECT SUM(MONTHS_BETWEEN(c.EndDate + 1, c.StartDate))
+                    FROM Career c
+                   WHERE c.EmployeeID = e.EmployeeID), 0)
+           + GREATEST(MONTHS_BETWEEN(#{today} + 1, e.HireDate), 0)
+           )
+    END
+  </sql>
+
+  <!-- A-05, A-13, A-14 공통 컬럼. 별칭은 EmployeeRow 생성자 인자 이름과 같게 -->
+  <sql id="rowColumns">
+    e.EmployeeID,
+    e.LoginID,
+    e.EmployeeName,
+    e.RRN_Encrypted AS RrnEncrypted,
+    e.FinalEducation,
+    e.HireDate,
+    e.JobGroup,
+    e.AuthLevel,
+    e.TechGrade,
+    e.EmploymentStatus,
+    <include refid="totalCareerMonths"/> AS TotalCareerMonths
+  </sql>
+
+  <!-- A-05 내 정보, A-14 직원 상세 -->
+  <select id="findRow" resultType="com.prampt.employee.dto.EmployeeRow">
+    SELECT <include refid="rowColumns"/>
+      FROM Employee e
+     WHERE e.EmployeeID = #{employeeId}
+  </select>
+
+  <!-- A-13 직원 검색. 조건은 모두 선택 (MyBatis 동적 SQL). 퇴직자 포함, 퇴직자 총 경력은 NULL.
+       기술 조건은 IN 서브쿼리로 IDX_EmpSkill_Skill(SkillID) 인덱스를 씀 -->
+  <select id="search" resultType="com.prampt.employee.dto.EmployeeRow">
+    SELECT <include refid="rowColumns"/>
+      FROM Employee e
+    <where>
+      <if test="cond.employeeName != null and cond.employeeName != ''">
+        AND e.EmployeeName LIKE '%' || #{cond.employeeName} || '%'
+      </if>
+      <if test="cond.jobGroup != null and cond.jobGroup != ''">
+        AND e.JobGroup = #{cond.jobGroup}
+      </if>
+      <if test="cond.techGrade != null and cond.techGrade != ''">
+        AND e.TechGrade = #{cond.techGrade}
+      </if>
+      <if test="cond.status != null and cond.status != ''">
+        AND e.EmploymentStatus = #{cond.status}
+      </if>
+      <if test="cond.skillId != null">
+        AND e.EmployeeID IN (SELECT es.EmployeeID
+                               FROM EmployeeSkill es
+                              WHERE es.SkillID = #{cond.skillId})
+      </if>
+    </where>
+     ORDER BY e.EmployeeID
+  </select>
+
+  <!-- 보유 기술 (A-05, A-14). Skill은 C 담당 테이블이라 읽기만 -->
+  <select id="findSkills" resultType="com.prampt.employee.dto.SkillItem">
+    SELECT s.SkillID, s.SkillName, s.Category
+      FROM EmployeeSkill es
+      JOIN Skill s ON s.SkillID = es.SkillID
+     WHERE es.EmployeeID = #{employeeId}
+     ORDER BY s.Category, s.SkillName
+  </select>
+
+  <!-- 같은 직원의 정보·경력 쓰기를 직렬화 (경력 겹침 검사, 인사정보 변경 중 동시 수정 방지) -->
+  <select id="lockForUpdate" resultType="com.prampt.employee.dto.EmployeeLock" flushCache="true" useCache="false">
+    SELECT EmployeeID, HireDate, JobGroup, EmploymentStatus, Password
+      FROM Employee
+     WHERE EmployeeID = #{employeeId}
+       FOR UPDATE
+  </select>
+
+  <!-- ===================== 수정 (A-공통6: 모든 UPDATE에 UpdatedAt 갱신) ===================== -->
+
+  <!-- A-06 이름·학력만 (SER-003) -->
+  <update id="updateMe">
+    UPDATE Employee
+       SET EmployeeName   = #{employeeName},
+           FinalEducation = #{finalEducation},
+           UpdatedAt      = SYSDATE
+     WHERE EmployeeID = #{employeeId}
+  </update>
+
+  <!-- A-07 비밀번호 변경, A-17 비밀번호 초기화 -->
+  <update id="updatePassword">
+    UPDATE Employee
+       SET Password  = #{password},
+           UpdatedAt = SYSDATE
+     WHERE EmployeeID = #{employeeId}
+  </update>
+
+  <!-- A-15 바꿀 항목만 SET (직원번호는 그대로) -->
+  <update id="updateHr">
+    UPDATE Employee
+    <set>
+      <if test="techGrade != null">TechGrade = #{techGrade},</if>
+      <if test="rrnEncrypted != null">RRN_Encrypted = #{rrnEncrypted}, RRN_Hash = #{rrnHash},</if>
+      <if test="hireDate != null">HireDate = #{hireDate},</if>
+      <if test="jobGroup != null">JobGroup = #{jobGroup},</if>
+      UpdatedAt = SYSDATE
+    </set>
+     WHERE EmployeeID = #{employeeId}
+  </update>
+
+  <!-- A-16 -->
+  <update id="updateAuthLevel">
+    UPDATE Employee
+       SET AuthLevel = #{authLevel},
+           UpdatedAt = SYSDATE
+     WHERE EmployeeID = #{employeeId}
+  </update>
+
+  <!-- A-18 삭제하지 않고 상태만 변경 (DAR-018) -->
+  <update id="updateStatus">
+    UPDATE Employee
+       SET EmploymentStatus = #{employmentStatus},
+           UpdatedAt        = SYSDATE
+     WHERE EmployeeID = #{employeeId}
+  </update>
+
+  <!-- ===================== A-11, A-12 보유 기술 ===================== -->
+  <!-- 이미 가진 기술은 PK_EmployeeSkill 위반(409), 없는 기술은 FK 위반(404) -->
+  <insert id="insertSkill">
+    INSERT INTO EmployeeSkill (EmployeeID, SkillID) VALUES (#{employeeId}, #{skillId})
+  </insert>
+
+  <delete id="deleteSkill">
+    DELETE FROM EmployeeSkill
+     WHERE EmployeeID = #{employeeId}
+       AND SkillID    = #{skillId}
+  </delete>
 </mapper>

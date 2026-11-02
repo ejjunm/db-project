@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- A 담당: Career (입사 전 경력). 직원별 조회는 IDX_Career_Employee 인덱스 사용 -->
+<mapper namespace="com.prampt.career.CareerMapper">
+
+  <!-- A-08, A-14 -->
+  <select id="findByEmployee" resultType="com.prampt.career.dto.CareerItem">
+    SELECT CareerID, CompanyName, StartDate, EndDate, RoleDescription, WorkDescription
+    FROM Career
+    WHERE EmployeeID = #{employeeId}
+    ORDER BY StartDate
+  </select>
+
+  <!-- A-08 입사 전 경력 합계 (개월). 총 경력 SQL(A-공통5)과 같은 계산 -->
+  <select id="sumPriorMonths" resultType="int">
+    SELECT FLOOR(NVL(SUM(MONTHS_BETWEEN(EndDate + 1, StartDate)), 0))
+    FROM Career
+    WHERE EmployeeID = #{employeeId}
+  </select>
+
+  <!-- A-10 소유자 확인용. 없으면 NULL -->
+  <select id="findOwner" resultType="string">
+    SELECT EmployeeID FROM Career WHERE CareerID = #{careerId}
+  </select>
+
+  <!-- A-09. 역할·업무 내용은 선택 입력이라 NULL이 올 수 있음 → jdbcType=VARCHAR 지정
+       (지정하지 않으면 Oracle 드라이버가 NULL의 타입을 몰라 '부적합한 열 유형: 1111' 오류)
+       CareerID는 IDENTITY. Oracle은 대문자 컬럼명으로 생성 키를 돌려줌 -->
+  <insert id="insert" useGeneratedKeys="true" keyProperty="careerId" keyColumn="CAREERID">
+    INSERT INTO Career (EmployeeID, CompanyName, StartDate, EndDate, RoleDescription, WorkDescription)
+    VALUES (#{employeeId}, #{companyName}, #{startDate}, #{endDate}, #{roleDescription,jdbcType=VARCHAR}, #{workDescription,jdbcType=VARCHAR})
+  </insert>
+
+  <!-- A-10 -->
+  <update id="update">
+    UPDATE Career
+    SET CompanyName     = #{req.companyName},
+    StartDate       = #{req.startDate},
+    EndDate         = #{req.endDate},
+    RoleDescription = #{req.roleDescription,jdbcType=VARCHAR},
+    WorkDescription = #{req.workDescription,jdbcType=VARCHAR}
+    WHERE CareerID   = #{careerId}
+    AND EmployeeID = #{employeeId}
+  </update>
+</mapper>

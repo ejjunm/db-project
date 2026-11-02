@@ -28,6 +28,12 @@ public final class LoginSession {
         return session.getAttribute(KEY) instanceof SessionUser user ? Optional.of(user) : Optional.empty();
     }
 
+    /** 세션의 사용자 정보만 바꿈 (A-06에서 이름을 바꾼 뒤). 로그인 안 했으면 아무것도 안 함. */
+    public static void refresh(HttpServletRequest request, SessionUser user) {
+        HttpSession session = request.getSession(false);
+        if (session != null) session.setAttribute(KEY, user);
+    }
+
     public static void logout(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null) session.invalidate();

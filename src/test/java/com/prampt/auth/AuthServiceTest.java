@@ -7,13 +7,9 @@ import com.prampt.common.BusinessException;
 import com.prampt.common.auth.SessionUser;
 import com.prampt.common.security.CryptoProperties;
 import com.prampt.common.security.RrnCipher;
-import com.prampt.employee.EmployeeMapper;
-import com.prampt.employee.dto.LoginAccount;
-import com.prampt.stub.EmployeeRules.AssignableEmployee;
+import com.prampt.employee.FakeEmployeeMapper;
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -39,11 +35,12 @@ class AuthServiceTest {
 
     @Test void signupStoresHashedAndEncryptedValues() {
         assertEquals("20260031", service.signup(signup(" Kim@Prampt.co.kr ", "20260031", "900101-1234567")));
-        Map<String, Object> row = mapper.rows.get("kim@prampt.co.kr");
-        assertEquals("20260031", row.get("employeeId"));
-        assertTrue(encoder.matches("Abcd123!", (String) row.get("password")), "비밀번호는 bcrypt로 저장");
-        assertEquals("9001011234567", cipher.decrypt((String) row.get("rrnEncrypted")));
-        assertEquals(cipher.hash("9001011234567"), row.get("rrnHash"));
+        FakeEmployeeMapper.Emp row = mapper.employees.get("20260031");
+        assertEquals("kim@prampt.co.kr", row.loginId);
+        assertTrue(encoder.matches("Abcd123!", row.password), "비밀번호는 bcrypt로 저장");
+        assertEquals("9001011234567", cipher.decrypt(row.rrnEncrypted));
+        assertEquals(cipher.hash("9001011234567"), row.rrnHash);
+        assertEquals("일반직원", row.authLevel);
     }
 
     @Test void signupDuplicateEmailIs409() {
@@ -60,7 +57,7 @@ class AuthServiceTest {
 
     @Test void signupInvalidInputIs400BeforeTouchingDb() {
         expect("SFR-001-03", HttpStatus.BAD_REQUEST, () -> service.signup(signup("k@a.com", "20250001", "9001011234567")));
-        assertTrue(mapper.rows.isEmpty());
+        assertTrue(mapper.employees.isEmpty());
     }
 
     @Test void loginIdCheck() {
@@ -71,23 +68,25 @@ class AuthServiceTest {
     }
 
     @Test void loginSuccess() {
-        mapper.account = new LoginAccount("20240001", "김민준", encoder.encode("Manager123!"), "경영진", "재직");
+        mapper.add("20240001", "kimminjun@prampt.co.kr", encoder.encode("Manager123!"), "개발", "경영진", "재직",
+            LocalDate.of(2024, 1, 15)).name = "김민준";
         SessionUser user = service.login(" KimMinjun@Prampt.co.kr", "Manager123!");
-        assertEquals("kimminjun@prampt.co.kr", mapper.lastLookup, "소문자로 바꿔 조회");
+        assertEquals("kimminjun@prampt.co.kr", mapper.lastLoginLookup, "소문자로 바꿔 조회");
         assertEquals(new SessionUser("20240001", "김민준", "경영진"), user);
         assertTrue(user.isManager());
     }
 
     @Test void loginFailures() {
-        mapper.account = new LoginAccount("20260002", "강현우", encoder.encode("Employee123!"), "일반직원", "재직");
+        mapper.add("20260002", "kang@prampt.co.kr", encoder.encode("Employee123!"), "개발", "일반직원", "재직",
+            LocalDate.of(2026, 1, 5));
         expect("SER-002", HttpStatus.UNAUTHORIZED, () -> service.login("kang@prampt.co.kr", "Wrong123!"));
         expect("SER-002", HttpStatus.UNAUTHORIZED, () -> service.login("not-an-email", "Employee123!"));
-        mapper.account = null;
         expect("SER-002", HttpStatus.UNAUTHORIZED, () -> service.login("nobody@prampt.co.kr", "Employee123!"));
     }
 
     @Test void retiredCannotLogin() {
-        mapper.account = new LoginAccount("20260002", "강현우", encoder.encode("Employee123!"), "일반직원", "퇴직");
+        mapper.add("20260002", "kang@prampt.co.kr", encoder.encode("Employee123!"), "개발", "일반직원", "퇴직",
+            LocalDate.of(2026, 1, 5));
         expect("SER-001", HttpStatus.FORBIDDEN, () -> service.login("kang@prampt.co.kr", "Employee123!"));
         // 비밀번호가 틀리면 퇴직 여부를 알려 주지 않음
         expect("SER-002", HttpStatus.UNAUTHORIZED, () -> service.login("kang@prampt.co.kr", "Wrong123!"));
@@ -98,22 +97,4 @@ class AuthServiceTest {
             new SQLException("ORA-00001: unique constraint (PRAMPT." + constraint + ") violated", "23000", 1));
     }
 
-    /** 메모리 가짜 매퍼 */
-    static class FakeEmployeeMapper implements EmployeeMapper {
-        final Map<String, Map<String, Object>> rows = new HashMap<>();
-        LoginAccount account;
-        String lastLookup;
-
-        @Override public boolean existsLoginId(String loginId) { return rows.containsKey(loginId); }
-        @Override public int insert(String employeeId, String loginId, String password, String employeeName,
-                                    String rrnEncrypted, String rrnHash, String finalEducation,
-                                    LocalDate hireDate, String jobGroup) {
-            rows.put(loginId, Map.of("employeeId", employeeId, "password", password,
-                "rrnEncrypted", rrnEncrypted, "rrnHash", rrnHash));
-            return 1;
-        }
-        @Override public LoginAccount findLoginAccount(String loginId) { lastLookup = loginId; return account; }
-        @Override public AssignableEmployee findAssignable(String employeeId) { return null; }
-        @Override public String findEmploymentStatus(String employeeId) { return null; }
-    }
 }
