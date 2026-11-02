@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.prampt.evaluation.mapper.EvaluationMapper">
+  <sql id="detailRows">
+    SELECT v.EvaluationID AS evaluationId, v.ProjectID AS projectId, p.ProjectName AS projectName,
+           v.EvaluationType AS evaluationType, v.EvaluateeEmployeeID AS evaluateeEmployeeId,
+           e.EmployeeName AS evaluateeEmployeeName, v.WorkScore AS workScore, v.WorkComment AS workComment,
+           v.CommScore AS commScore, v.CommComment AS commComment, v.EvaluationDate AS evaluationDate
+    FROM Evaluation v JOIN Project p ON p.ProjectID = v.ProjectID
+    JOIN Employee e ON e.EmployeeID = v.EvaluateeEmployeeID
+  </sql>
+  <!-- 목록과 평균에 같은 개인정보 제외 조건을 적용한다. Assignment와 조인하지 않아 중복 집계되지 않는다. -->
+  <sql id="resultFilter">
+    WHERE v.EvaluateeEmployeeID != #{viewerId}
+    <if test="employeeId != null">AND v.EvaluateeEmployeeID = #{employeeId}</if>
+    <if test="projectId != null">AND v.ProjectID = #{projectId}</if>
+    <if test="type != null">AND v.EvaluationType = #{type}</if>
+  </sql>
+  <select id="writtenBy" resultType="com.prampt.evaluation.dto.EvaluationDtos$Item">
+    <include refid="detailRows"/>
+    WHERE v.EvaluatorEmployeeID = #{employeeId} OR v.InputByEmployeeID = #{employeeId}
+    ORDER BY v.EvaluationDate DESC, v.EvaluationID DESC
+  </select>
+  <select id="results" resultType="com.prampt.evaluation.dto.EvaluationDtos$Item">
+    <include refid="detailRows"/><include refid="resultFilter"/>
+    ORDER BY v.EvaluationDate DESC, v.EvaluationID DESC
+  </select>
+  <select id="averages" resultType="com.prampt.evaluation.dto.EvaluationDtos$Average">
+    SELECT v.EvaluationType AS evaluationType, COUNT(*) AS evaluationCount,
+           ROUND(AVG(v.WorkScore), 2) AS workScoreAverage, ROUND(AVG(v.CommScore), 2) AS commScoreAverage
+    FROM Evaluation v <include refid="resultFilter"/>
+    GROUP BY v.EvaluationType ORDER BY v.EvaluationType
+  </select>
+  <select id="countEmployee" resultType="int">SELECT COUNT(*) FROM Employee WHERE EmployeeID = #{employeeId}</select>
+  <select id="countProject" resultType="int">SELECT COUNT(*) FROM Project WHERE ProjectID = #{projectId}</select>
+  <select id="countByProject" resultType="int">SELECT COUNT(*) FROM Evaluation WHERE ProjectID = #{projectId}</select>
+</mapper>
