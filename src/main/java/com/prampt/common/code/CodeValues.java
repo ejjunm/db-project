@@ -18,10 +18,13 @@ public final class CodeValues {
     public static final String RETIRED = "퇴직";
     public static final String EMPLOYMENT_STATUS = "^(재직|퇴직)$";
 
-    /** 가정값: 과제 설명의 부서(개발, 마케팅, 경영관리, 연구개발). 코드 정의서 확정 후 수정. */
+    /** 직군 (CK_Employee_JobGroup). 개발만 프로젝트 투입 가능. */
     public static final String DEVELOPER = "개발";
     public static final String JOB_GROUP = "^(개발|마케팅|경영관리|연구개발)$";
 
     /** DB의 CK_Employee_FinalEducation과 동일한 값 (DAR-017). */
     public static final String FINAL_EDUCATION = "^(고졸 이하|전문학사|학사|석사|박사)$";
+
+    /** 기술등급 (CK_Employee_TechGrade). 경영진이 부여하며 그전에는 NULL. */
+    public static final String TECH_GRADE = "^(초급|중급|고급|특급)$";
 }
