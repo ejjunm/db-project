@@ -1,82 +1,81 @@
-# DB Project — Frontend
+# DB Project — React frontend
 
-React + Vite + React Router 기반 프론트엔드입니다. `frontend` 디렉터리에서 실행합니다.
+React + Vite frontend integrated with the A/B/C APIs on `main` (`d036bdc`). Authentication uses the backend HTTP session; there are no demo accounts, browser-stored permissions, or fallback mock project data.
+
+## Local setup
+
+Prerequisites: Node.js supported by the installed Vite version, Java 21, Maven, and the team's prepared Oracle database.
+
+1. In the repository root, configure `DB_URL`, `DB_USER`, and `DB_PASSWORD` for the team's database and start the backend:
+
+   ```bash
+   mvn spring-boot:run -Dspring-boot.run.profiles=oracle
+   ```
+
+   The default `common` profile does not expose the database-backed business APIs. This command does not initialize the database. Use the team's existing prepared schema; do not reset a shared database for UI testing.
+
+2. In `frontend`, install dependencies with `npm ci` if needed. Copy `.env.example` to `.env.local` and set `API_PROXY_TARGET` if the backend is not at `http://localhost:8080`.
+
+3. Start the frontend:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open http://localhost:3000. The port is fixed: an occupied port is reported instead of silently switching. Restart Vite after changing `.env.local`.
+
+All requests go to `/api` on the frontend origin and are proxied to the backend. Session cookies are sent with every request. `API_PROXY_TARGET` is a development/preview setting, not a browser environment variable. For production, configure the hosting reverse proxy to forward `/api` to Spring and serve the SPA entry for client routes. `vite preview` is for checking a build, not production hosting.
+
+## Connected screens
+
+| Screen | API |
+| --- | --- |
+| Login, signup, email availability | POST `/api/auth/login`, POST `/api/auth/signup`, GET `/api/auth/login-id/check` |
+| Restore session, logout | GET `/api/me`, POST `/api/auth/logout` |
+| Profile, name/education edit, password change | GET/PATCH `/api/me`, PATCH `/api/me/password` |
+| Prior careers and current skills (read only) | GET `/api/me/careers`, skills in GET `/api/me` |
+| Projects, filters, status counts | GET `/api/projects` |
+| Project creation / detail / cancellation before start | POST `/api/projects`, GET/DELETE `/api/projects/{projectId}` |
+| Customer selector | GET `/api/customers` |
+| Assignable employees | GET `/api/employees?jobGroup=개발&status=재직` |
+| Full assignment history and current distinct headcount | GET `/api/projects/{projectId}/assignments?current=false` |
+| Assignment creation / cancellation before start | POST `/api/projects/{projectId}/assignments`, DELETE `/api/assignments/{assignmentId}` |
+| Personal history / written or entered evaluations | GET `/api/history/me`, GET `/api/evaluations/me` |
+| Employee search / details / two-level role management | GET `/api/employees`, GET `/api/employees/{employeeId}`, PATCH `/api/employees/{employeeId}/auth-level` |
+| Manager password reset / retirement or restoration | POST `/api/employees/{employeeId}/password-reset`, PATCH `/api/employees/{employeeId}/status` |
+
+Signup sends an email in `loginId`, an issued eight-digit `employeeId`, `employeeName`, `rrn`, `finalEducation`, `hireDate`, `jobGroup`, and `password`. Confirmation is validated locally and not sent. Education uses `고졸 이하`; assignment roles are `PM`, `PL`, `분석가`, `설계자`, `프로그래머`, `테스터`.
+
+Project IDs and current headcounts come from the server. Status codes are translated into Korean labels. Assignment checks allow separate periods for the same employee/role, reject overlapping inclusive dates and another PM, and respect hire dates and the project's actual end date. Server checks remain authoritative, including concurrent changes and 409 responses.
+
+Manager-only screens derive from the server's `authLevel`. The server independently checks each API. A protected 401 returns to login, while 403/409 show server errors. Password recovery directs the employee to management; it does not pretend to send an email. Retirement preserves records instead of deleting an employee.
+
+## Verification
 
 ```bash
-npm install
-npm run dev
+npm test
+npm run lint
+npm run build
 ```
 
-빌드 확인: `npm run build`
+Unit tests cover cookie-bearing requests, request field types, 204 responses, 401/403/409, network/invalid responses, query encoding, password rules, roles, and assignment dates/overlaps/PM restrictions. Run backend tests separately from the repository root with `mvn test`.
 
-## 화면 구성
+Before team acceptance, verify against the prepared Oracle database:
 
-- `/login`: 로그인, 회원가입 및 비밀번호 찾기 링크
-- `/register`: 이름, 이메일, 비밀번호 및 비밀번호 확인 입력 폼
-- `/forgot-password`: 비밀번호 재설정 요청 폼(실제 이메일 전송 전)
-- `/`: 로그인 후 사용 가능한 첫 화면으로 이동
-- `/dashboard`: 권한별 대시보드
-- `/me`: 내 계정 및 권한 정보
-- `/me/history`: 내 프로젝트 참여 이력
-- `/evaluations/me`: 내가 작성한 평가
-- `/projects`: 경영진 전용 프로젝트 목록, 상태·고객사·키워드 필터
-- `/projects/new`: 경영진 전용 프로젝트 등록 폼
-- `/projects/:projectId`: 경영진 전용 프로젝트 상세 및 투입 현황
-- `/projects/:projectId/assignments`: 경영진 전용 프로젝트별 인력 배정 폼
-- `/forbidden`: 접근 권한 없음 안내
-- `/admin/permissions`: 계정별 메뉴 권한 관리
+1. Register an approved test employee, check duplicate email and invalid password, then log in.
+2. Reload a protected page; verify the server session is restored. Log out and verify protected routes return to login.
+3. As management, create a future project for a real customer and verify it remains after reload.
+4. Assign an active developer. Verify non-overlapping repeat assignments work, while overlap, second PM, dates before hire or after actual end are rejected.
+5. Verify the server's current headcount counts a person once across roles and omits future/past assignments.
+6. Cancel a future assignment/project and confirm persistence. Verify started records cannot be cancelled.
+7. As an employee, verify direct manager URLs are denied and personal history/evaluations belong to that session.
+8. Verify profile/password changes and manager role/status actions with dedicated test accounts.
+9. Verify server-offline, session-expired, empty-result and conflict states. Check desktop and mobile layouts.
 
-계정 관련 화면은 대시보드와 분리된 레이아웃을 사용합니다. 로그인하지 않은 상태에서
-업무 화면에 접근하면 `/login`으로 이동합니다. 로그아웃하면 테스트 세션을 삭제하고
-로그인 화면으로 돌아갑니다.
+## Scope remaining
 
-## 테스트 인증
+This PR integrates the screens already present and replaces their demo behavior. It does not claim to implement every screen in the allocation workbook. Career/skill editing, full HR editing, customer/contact administration, manager evaluation reports, project editing/suspension, and assignment period editing remain separate UI work. Their available APIs can be connected in later changes.
 
-아직 인증 백엔드가 연결되지 않았습니다. 현재 기능은 실제 데이터 보호를 위한 인증이
-아니라 화면 흐름을 확인하기 위한 데모입니다. 권한별 테스트 계정은 다음과 같습니다.
+Evaluation creation (C-12), its participant/contact helpers (C-10/11), and incentive data (C-18) are not implemented by the checked `main` backend. No fake creation flow is exposed.
 
-- 경영진: `manager@dbproject.local` / `Manager123!`
-- 일반직원: `employee@dbproject.local` / `Employee123!`
-
-“테스트 계정 입력” 버튼으로 폼을 자동 입력한 뒤 “로그인”을 누르면 대시보드로
-이동합니다. 테스트 회원가입 정보는 메모리에만 저장되므로 페이지를 새로고침하면
-삭제됩니다. 실제 개인정보나 비밀번호를 입력하지 마세요. 비밀번호는
-localStorage 또는 sessionStorage에 저장하지 않습니다. 화면 세션을 유지하기 위해
-사용자의 이름, 이메일, 권한만 해당 탭의 sessionStorage에 저장합니다. 데모 회원가입으로
-만든 계정에는 일반직원 권한이 부여됩니다.
-
-경영진 계정은 기본적으로 모든 메뉴를 사용할 수 있으며 `권한 관리`에서 계정별로
-대시보드, 내 정보, 참여 이력, 평가, 프로젝트 조회·등록·삭제, 인력 배정·삭제 및 권한 관리 사용
-여부를 설정할 수 있습니다. 권한이 없는 메뉴는 사이드바와 관련 작업 버튼에서 숨겨지고,
-URL을 직접 입력해도 `/forbidden`으로 이동합니다. 루트 경영진 계정의 권한 관리 권한은
-실수로 해제할 수 없도록 고정했습니다.
-
-데모 권한 설정은 브라우저의 localStorage에 저장되어 새로고침 후에도 유지됩니다. 실제
-서비스에서는 프론트엔드 표시 제어만으로 데이터를 보호할 수 없으므로 권한을 데이터베이스에
-저장하고 백엔드 API가 모든 요청의 로그인 세션과 권한을 반드시 다시 검증해야 합니다.
-
-프로젝트, 투입 정보 및 계정 화면의 삭제 버튼은 백엔드 연결을 위한 UI 자리만
-구현되어 있습니다. 현재 버튼을 눌러도 데이터는 삭제되지 않습니다.
-
-비밀번호 찾기는 현재 안내 메시지만 표시하며 이메일을 전송하지 않습니다. 백엔드가
-준비되면 `src/services/auth.js`의 함수를 팀 API 호출로 교체하고, 서버에서 세션과
-접근 권한을 검증한 뒤 비밀번호 재설정 API를 연결해야 합니다.
-
-프로젝트와 인력 배정 화면도 현재 React 상태와 `src/mocks/projectData.js`의 예시
-데이터를 사용합니다. 프로젝트 등록과 인력 배정 결과는 페이지를 새로고침하면
-초기화됩니다. 백엔드 API가 준비되면 각 화면의 상태 처리 함수를 API 호출로
-교체할 수 있습니다.
-
-## 수동 확인 항목
-
-1. 로그인하지 않고 `/projects`에 접근하면 `/login`으로 이동하는지 확인합니다.
-2. 잘못된 계정을 입력하면 오류가 표시되고 대시보드로 이동하지 않는지 확인합니다.
-3. 경영진 계정으로 로그인하면 프로젝트 관리, 권한 관리 메뉴와 권한 배지가 표시되는지 확인합니다.
-4. 새로고침 후 세션이 유지되고, 로그아웃하면 `/login`으로 돌아가는지 확인합니다.
-5. 회원가입에서 비밀번호 불일치와 중복 이메일 검증 후 정상 가입을 확인합니다.
-6. 페이지를 새로고침하기 전에 새로 만든 계정으로 로그인할 수 있는지 확인합니다.
-7. 비밀번호 찾기 폼 제출 후 이메일 미전송 안내가 표시되는지 확인합니다.
-8. 권한 관리에서 일반직원 계정의 메뉴 권한을 변경하고 저장합니다.
-9. 일반직원 계정으로 다시 로그인하여 허용된 메뉴만 표시되는지 확인합니다.
-10. 허용되지 않은 URL을 직접 입력하면 `/forbidden`으로 이동하는지 확인합니다.
-11. 작은 화면과 키보드 조작에서도 레이아웃을 사용할 수 있는지 확인합니다.
+The C-only Swagger demo at port 8081 uses a limited temporary schema and is not a substitute for an A/B/C integration test against Oracle.

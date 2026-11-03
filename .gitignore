@@ -13,8 +13,6 @@ target/
 *.iml
 .tools/
 .local/
-.env
-.env.*
 application-local.yml
 *.log
 *.class

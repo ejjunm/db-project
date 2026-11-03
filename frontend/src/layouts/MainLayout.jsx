@@ -9,7 +9,7 @@ const menuItems = [
   { to: '/evaluations/me', label: '내 평가', icon: '✓', permission: PERMISSIONS.EVALUATION_VIEW },
   { to: '/projects', label: '프로젝트 목록', icon: '▤', permission: PERMISSIONS.PROJECT_VIEW },
   { to: '/projects/new', label: '프로젝트 생성', icon: '+', permission: PERMISSIONS.PROJECT_CREATE },
-  { to: '/admin/permissions', label: '권한 관리', icon: '⚙', permission: PERMISSIONS.PERMISSION_MANAGE },
+  { to: '/admin/permissions', label: '직원·권한 관리', icon: '⚙', permission: PERMISSIONS.PERMISSION_MANAGE },
 ]
 
 export default function MainLayout({ user, permissions, onLogout }) {
@@ -22,7 +22,7 @@ export default function MainLayout({ user, permissions, onLogout }) {
         <NavLink className="brand" to={homePath}><span className="brand-symbol">D</span><span>DB Project<span className="brand-caption">TEAM WORKSPACE</span></span></NavLink>
         <p className="menu-label">워크스페이스</p>
         <nav aria-label="주요 메뉴">{menu.map((item) => <NavLink key={item.to} to={item.to} end><span aria-hidden="true">{item.icon}</span>{item.label}</NavLink>)}</nav>
-        <div className="sidebar-bottom"><span className="demo-badge">데모 버전</span><p>인력 · 프로젝트 관리</p></div>
+        <div className="sidebar-bottom"><span className="demo-badge">TEAM PROJECT</span><p>인력 · 프로젝트 관리</p></div>
       </aside>
       <div className="workspace">
         <header className="topbar"><span>팀 워크스페이스</span><div className="user-menu"><span className={`role-badge ${user.authLevel === AUTH_LEVELS.MANAGER ? 'manager' : ''}`}>{user.authLevel}</span><span className="user-avatar">{user.name.charAt(0).toUpperCase()}</span><span>{user.name}</span><button className="logout-button" onClick={onLogout}>로그아웃</button></div></header>

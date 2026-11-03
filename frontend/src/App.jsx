@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import MainLayout from './layouts/MainLayout'
 import AccessDeniedPage from './pages/AccessDeniedPage'
@@ -10,69 +10,57 @@ import ProjectAssignmentsPage from './pages/ProjectAssignmentsPage'
 import ProjectCreatePage from './pages/ProjectCreatePage'
 import ProjectDetailPage from './pages/ProjectDetailPage'
 import ProjectsPage from './pages/ProjectsPage'
-import { calculateProjectStatus, initialAssignments, initialProjects } from './mocks/projectData'
-import { getAccounts, getSession, logout } from './services/auth'
-import { getFirstAllowedPath, getUserPermissions, hasPermission, loadPermissionAssignments, PERMISSIONS, updatePermissionAssignments } from './services/permissions'
-
-function PermissionOnly({ permissions, permission, children }) {
-  return hasPermission(permissions, permission)
-    ? children
-    : <Navigate to="/forbidden" replace />
-}
+import { getSession, logout } from './services/auth'
+import { getUserPermissions } from './services/permissions'
 
 export default function App() {
-  const [user, setUser] = useState(getSession)
-  const [projects, setProjects] = useState(initialProjects)
-  const [assignments, setAssignments] = useState(initialAssignments)
-  const [permissionAssignments, setPermissionAssignments] = useState(loadPermissionAssignments)
-  const userPermissions = user ? getUserPermissions(user, permissionAssignments) : []
-
-  function handleLogout() { logout(); setUser(null) }
-
-  function handleCreateProject(project) {
-    const year = project.startDate.slice(0, 4)
-    const sequence = String(projects.length + 1).padStart(3, '0')
-    const created = { ...project, id: `P${year}${sequence}`, status: calculateProjectStatus(project.startDate, project.endDate) }
-    setProjects((current) => [created, ...current])
-    setAssignments((current) => ({ ...current, [created.id]: [] }))
-    return created
+  const [user, setUser] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const restore = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try { setUser(await getSession()) } catch (failure) {
+      if (failure.status === 401) setUser(null)
+      else setError(failure.message)
+    } finally { setLoading(false) }
+  }, [])
+  useEffect(() => {
+    const expired = () => { setUser(null); setError('') }
+    window.addEventListener('session-expired', expired)
+    let active = true
+    getSession().then(
+      (current) => { if (active) { setUser(current); setLoading(false) } },
+      (failure) => { if (active) { if (failure.status !== 401) setError(failure.message); setLoading(false) } },
+    )
+    return () => { active = false; window.removeEventListener('session-expired', expired) }
+  }, [])
+  async function handleLogout() {
+    try { await logout(); setUser(null) } catch (failure) {
+      if (failure.status === 401) setUser(null)
+      else setError(failure.message)
+    }
   }
-
-  function handleAddAssignment(projectId, assignment) {
-    const created = { ...assignment, id: `AS${Date.now()}` }
-    setAssignments((current) => ({ ...current, [projectId]: [...(current[projectId] ?? []), created] }))
-  }
-
-  function handleSavePermissions(account, permissions) {
-    setPermissionAssignments((current) => updatePermissionAssignments(current, account, permissions))
-  }
-
-  return (
-    <BrowserRouter>
-      <Routes>
-        {['login', 'register', 'forgot-password'].map((mode) => (
-          <Route key={mode} path={mode} element={user
-            ? <Navigate to="/" replace />
-            : <AuthPage key={mode} mode={mode} onLogin={setUser} />} />
-        ))}
-        <Route element={user
-          ? <MainLayout user={user} permissions={userPermissions} onLogout={handleLogout} />
-          : <Navigate to="/login" replace />}>
-          <Route index element={<Navigate to={getFirstAllowedPath(userPermissions)} replace />} />
-          <Route path="dashboard" element={<PermissionOnly permissions={userPermissions} permission={PERMISSIONS.DASHBOARD_VIEW}><DashboardPage user={user} permissions={userPermissions} /></PermissionOnly>} />
-          <Route path="me" element={<PermissionOnly permissions={userPermissions} permission={PERMISSIONS.PROFILE_VIEW}><MyWorkspacePage user={user} mode="profile" /></PermissionOnly>} />
-          <Route path="me/history" element={<PermissionOnly permissions={userPermissions} permission={PERMISSIONS.HISTORY_VIEW}><MyWorkspacePage user={user} mode="history" /></PermissionOnly>} />
-          <Route path="evaluations/me" element={<PermissionOnly permissions={userPermissions} permission={PERMISSIONS.EVALUATION_VIEW}><MyWorkspacePage user={user} mode="evaluations" /></PermissionOnly>} />
-          <Route path="forbidden" element={<AccessDeniedPage user={user} />} />
-          <Route path="admin/permissions" element={<PermissionOnly permissions={userPermissions} permission={PERMISSIONS.PERMISSION_MANAGE}><PermissionManagementPage accounts={getAccounts()} permissionAssignments={permissionAssignments} onSave={handleSavePermissions} /></PermissionOnly>} />
-          <Route path="projects" element={<PermissionOnly permissions={userPermissions} permission={PERMISSIONS.PROJECT_VIEW}><ProjectsPage projects={projects} permissions={userPermissions} /></PermissionOnly>} />
-          <Route path="projects/new" element={<PermissionOnly permissions={userPermissions} permission={PERMISSIONS.PROJECT_CREATE}><ProjectCreatePage onCreate={handleCreateProject} /></PermissionOnly>} />
-          <Route path="projects/:projectId" element={<PermissionOnly permissions={userPermissions} permission={PERMISSIONS.PROJECT_VIEW}><ProjectDetailPage projects={projects} assignments={assignments} permissions={userPermissions} /></PermissionOnly>} />
-          <Route path="projects/:projectId/assignments" element={<PermissionOnly permissions={userPermissions} permission={PERMISSIONS.ASSIGNMENT_MANAGE}><ProjectAssignmentsPage projects={projects} assignments={assignments} onAddAssignment={handleAddAssignment} permissions={userPermissions} /></PermissionOnly>} />
-          <Route path="assignments" element={<PermissionOnly permissions={userPermissions} permission={PERMISSIONS.ASSIGNMENT_MANAGE}><Navigate to="/projects" replace /></PermissionOnly>} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
-  )
+  if (loading) return <div className="loading-state" role="status">로그인 상태 확인 중…</div>
+  if (error) return <div className="panel startup-error" role="alert"><p>{error}</p><button className="button primary" onClick={restore}>다시 연결</button></div>
+  const permissions = user ? getUserPermissions(user) : []
+  const manager = (page) => user?.authLevel === '경영진' ? page : <Navigate to="/forbidden" replace />
+  return <BrowserRouter><Routes>
+    {['login', 'register', 'forgot-password'].map((mode) => <Route key={mode} path={mode} element={user ? <Navigate to="/" replace /> : <AuthPage key={mode} mode={mode} onLogin={setUser} />} />)}
+    <Route element={user ? <MainLayout user={user} permissions={permissions} onLogout={handleLogout} /> : <Navigate to="/login" replace />}>
+      <Route index element={<Navigate to="/dashboard" replace />} />
+      <Route path="dashboard" element={<DashboardPage user={user} permissions={permissions} />} />
+      <Route path="me" element={<MyWorkspacePage user={user} onUserChange={setUser} mode="profile" />} />
+      <Route path="me/history" element={<MyWorkspacePage key="history" mode="history" />} />
+      <Route path="evaluations/me" element={<MyWorkspacePage key="evaluations" mode="evaluations" />} />
+      <Route path="forbidden" element={<AccessDeniedPage user={user} />} />
+      <Route path="admin/permissions" element={manager(<PermissionManagementPage user={user} />)} />
+      <Route path="projects" element={manager(<ProjectsPage />)} />
+      <Route path="projects/new" element={manager(<ProjectCreatePage />)} />
+      <Route path="projects/:projectId" element={manager(<ProjectDetailPage />)} />
+      <Route path="projects/:projectId/assignments" element={manager(<ProjectAssignmentsPage />)} />
+      <Route path="assignments" element={manager(<Navigate to="/projects" replace />)} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Route>
+  </Routes></BrowserRouter>
 }
