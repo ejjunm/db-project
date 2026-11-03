@@ -18,7 +18,9 @@
   </sql>
   <select id="writtenBy" resultType="com.prampt.evaluation.dto.EvaluationDtos$Item">
     <include refid="detailRows"/>
-    WHERE v.EvaluatorEmployeeID = #{employeeId} OR v.InputByEmployeeID = #{employeeId}
+    <!-- SER-007: 직접 작성하거나 대리 입력했어도 본인이 받은 평가는 공개하지 않는다. -->
+    WHERE (v.EvaluatorEmployeeID = #{employeeId} OR v.InputByEmployeeID = #{employeeId})
+      AND v.EvaluateeEmployeeID != #{employeeId}
     ORDER BY v.EvaluationDate DESC, v.EvaluationID DESC
   </select>
   <select id="results" resultType="com.prampt.evaluation.dto.EvaluationDtos$Item">

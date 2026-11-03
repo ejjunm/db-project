@@ -2,6 +2,7 @@ package com.prampt;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.prampt.evaluation.service.EvaluationService;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -178,6 +179,34 @@ class CModuleIntegrationTest {
             .andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].projectId").value("P2026002"));
         for (String suffix : new String[]{"", "?date=bad", "?date=2026-02-30"}) {
             mvc.perform(get("/api/history/assignments" + suffix).session(manager())).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test void asOfDateAllowsTodayAndPastButRejectsFuture() throws Exception {
+        LocalDate today = LocalDate.now();
+        for (LocalDate date : new LocalDate[]{today.minusDays(1), today}) {
+            mvc.perform(get("/api/history/assignments").param("date", date.toString()).session(manager()))
+                .andExpect(status().isOk());
+        }
+        for (LocalDate date : new LocalDate[]{today.plusDays(1), today.plusYears(1)}) {
+            mvc.perform(get("/api/history/assignments").param("date", date.toString()).session(manager()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
+    }
+
+    @Test void writtenEvaluationsExcludeReceivedCustomerEvaluationForAnyRole() throws Exception {
+        // 고객이 PM 본인을 평가하고 같은 PM이 대리 입력한 경우에도 SER-007을 적용한다.
+        jdbc.update("""
+            INSERT INTO Evaluation(ProjectID, EvaluationType, EvaluateeEmployeeID,
+                EvaluatorEmployeeID, EvaluatorContactID, InputByEmployeeID,
+                WorkScore, CommScore, EvaluationDate)
+            VALUES ('P2026001', '고객', '20240001', NULL, 1, '20240001', 2, 3, DATE '2026-07-05')
+            """);
+        for (String role : new String[]{"경영진", "일반직원"}) {
+            mvc.perform(get("/api/evaluations/me").session(session("20240001", role)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[*].evaluateeEmployeeId", everyItem(is("20240002"))))
+                .andExpect(jsonPath("$[*].evaluationType", containsInAnyOrder("고객", "PM")));
         }
     }
 

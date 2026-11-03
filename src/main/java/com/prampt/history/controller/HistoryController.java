@@ -34,7 +34,7 @@ public class HistoryController {
     }
 
     @CAccess @GetMapping("/api/history/assignments")
-    @Operation(summary = "C-17 특정 시점 투입 조회", description = "경영진만 조회. 시작일·종료일 당일을 포함합니다.")
+    @Operation(summary = "C-17 특정 시점 투입 조회", description = "경영진만 조회. 과거 또는 오늘(서버 날짜 기준)만 허용하며 미래 날짜는 400입니다. 투입 시작일·종료일 당일을 포함합니다.")
     public List<HistoryDto> onDate(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return service.onDate(date);
     }

@@ -20,7 +20,7 @@ public class EvaluationController {
     public EvaluationController(EvaluationService service) { this.service = service; }
 
     @CAccess(managerOnly = false) @GetMapping("/api/evaluations/me")
-    @Operation(summary = "C-13 내가 작성·입력한 평가")
+    @Operation(summary = "C-13 내가 작성·입력한 평가", description = "본인이 평가자 또는 입력자인 평가 중 본인이 피평가자인 평가는 제외합니다. 경영진도 동일하게 적용됩니다.")
     public List<Item> mine(HttpServletRequest request) {
         return service.writtenBy(CSessionAccess.employeeId(request));
     }
