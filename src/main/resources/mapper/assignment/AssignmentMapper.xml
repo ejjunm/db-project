@@ -4,28 +4,30 @@
 
   <!-- ===================== 조회 (B-09) ===================== -->
 
-  <select id="findByProject" resultType="com.prampt.assignment.dto.AssignmentItem">
+  <!--
+    목록과 "오늘 투입 중인 인원 수"를 쿼리 한 번으로 가져온다.
+    인원 수는 분석 함수 COUNT(DISTINCT ...) OVER () 로 계산한다:
+      - 여러 직무로 투입된 직원은 한 명으로 센다 (DISTINCT, AS-07)
+      - 전체 이력(current=false)을 볼 때도 오늘 투입 중인 사람만 센다 (CASE)
+      - GROUP BY 와 달리 행을 줄이지 않아서 목록 행마다 같은 값이 붙는다
+    프로젝트 인덱스(IDX_Assignment_Project)로 그 프로젝트의 투입 10건 안팎만 읽는다.
+  -->
+  <select id="findByProject" resultType="com.prampt.assignment.dto.AssignmentListRow">
     SELECT a.AssignmentID,
            a.EmployeeID,
            e.EmployeeName,
            a.Role,
            a.AssignStartDate,
-           a.AssignEndDate
+           a.AssignEndDate,
+           COUNT(DISTINCT CASE WHEN #{today} BETWEEN a.AssignStartDate AND a.AssignEndDate
+                               THEN a.EmployeeID END) OVER () AS CurrentHeadcount
       FROM Assignment a
       JOIN Employee e ON e.EmployeeID = a.EmployeeID
      WHERE a.ProjectID = #{projectId}
-    <if test="baseDate != null">
-       AND #{baseDate} BETWEEN a.AssignStartDate AND a.AssignEndDate
+    <if test="current">
+       AND #{today} BETWEEN a.AssignStartDate AND a.AssignEndDate
     </if>
      ORDER BY a.AssignStartDate, a.EmployeeID, a.AssignmentID
-  </select>
-
-  <!-- 여러 직무로 투입된 직원은 한 명으로 센다 (AS-07) -->
-  <select id="countHeadcount" resultType="int">
-    SELECT COUNT(DISTINCT a.EmployeeID)
-      FROM Assignment a
-     WHERE a.ProjectID = #{projectId}
-       AND #{baseDate} BETWEEN a.AssignStartDate AND a.AssignEndDate
   </select>
 
   <select id="findById" resultType="com.prampt.assignment.dto.AssignmentRow">
@@ -36,56 +38,59 @@
 
   <!-- ===================== 규칙 검사 (B-10, B-11) ===================== -->
 
-  <!-- DAR-006 같은 직원·프로젝트·직무의 기간 겹침. 수정할 때는 자기 행을 뺀다 -->
-  <select id="countOverlap" resultType="int">
-    SELECT COUNT(*)
-      FROM Assignment a
-     WHERE a.EmployeeID = #{employeeId}
-       AND a.ProjectID  = #{projectId}
-       AND a.Role       = #{role}
-       AND a.AssignStartDate &lt;= #{endDate}
-       AND a.AssignEndDate   &gt;= #{startDate}
-    <if test="excludeId != null">
-       AND a.AssignmentID &lt;&gt; #{excludeId}
-    </if>
-  </select>
-
-  <!-- DAR-007 다른 직원의 PM 투입 -->
-  <select id="countOtherPm" resultType="int">
-    SELECT COUNT(*)
-      FROM Assignment a
-     WHERE a.ProjectID  = #{projectId}
-       AND a.Role       = 'PM'
-       AND a.EmployeeID &lt;&gt; #{employeeId}
-  </select>
-
-  <select id="countByParticipation" resultType="int">
-    SELECT COUNT(*)
-      FROM Assignment
-     WHERE EmployeeID = #{employeeId}
-       AND ProjectID  = #{projectId}
+  <!--
+    두 규칙을 쿼리 한 번으로 확인한다. 둘 다 "있는지"만 알면 되므로 COUNT 대신 EXISTS 로 첫 행에서 멈춘다.
+      Overlap  DAR-006 같은 직원·프로젝트·직무의 기간 겹침. 두 기간이 겹치는 조건은
+               (기존 시작 <= 새 종료) AND (기존 종료 >= 새 시작). 기간 수정이면 자기 행은 뺀다
+      OtherPm  DAR-007 다른 직원의 PM 투입. PM으로 등록할 때만 검사한다
+  -->
+  <select id="checkRules" resultType="com.prampt.assignment.dto.AssignmentRuleCheck">
+    SELECT CASE WHEN EXISTS (SELECT 1
+                               FROM Assignment a
+                              WHERE a.EmployeeID = #{employeeId}
+                                AND a.ProjectID  = #{projectId}
+                                AND a.Role       = #{role}
+                                AND a.AssignStartDate &lt;= #{endDate}
+                                AND a.AssignEndDate   &gt;= #{startDate}
+                              <if test="excludeId != null">
+                                AND a.AssignmentID &lt;&gt; #{excludeId}
+                              </if>)
+                THEN 1 ELSE 0 END AS Overlap,
+    <choose>
+      <when test="checkPm">
+           CASE WHEN EXISTS (SELECT 1
+                               FROM Assignment a
+                              WHERE a.ProjectID  = #{projectId}
+                                AND a.Role       = 'PM'
+                                AND a.EmployeeID &lt;&gt; #{employeeId})
+                THEN 1 ELSE 0 END AS OtherPm
+      </when>
+      <otherwise>
+           0 AS OtherPm
+      </otherwise>
+    </choose>
+      FROM dual
   </select>
 
   <!-- ===================== 쓰기 (B-10 ~ B-12) ===================== -->
 
-  <!-- B 메서드 #6 (참여자 확인)도 이 쿼리를 쓴다 -->
-  <select id="existsParticipation" resultType="boolean">
-    SELECT CASE WHEN EXISTS (SELECT 1 FROM Participation
-                              WHERE EmployeeID = #{employeeId}
-                                AND ProjectID  = #{projectId})
-                THEN 1 ELSE 0 END
-      FROM dual
-  </select>
+  <!-- 첫 투입이면 참여를 만들고, 이미 참여 중이면 아무것도 안 한다 (DAR-020). "확인 후 넣기"를 문장 하나로 -->
+  <update id="mergeParticipation">
+    MERGE INTO Participation pa
+    USING (SELECT #{employeeId} AS EmployeeID, #{projectId} AS ProjectID FROM dual) s
+       ON (pa.EmployeeID = s.EmployeeID AND pa.ProjectID = s.ProjectID)
+     WHEN NOT MATCHED THEN
+       INSERT (EmployeeID, ProjectID) VALUES (s.EmployeeID, s.ProjectID)
+  </update>
 
-  <insert id="insertParticipation">
-    INSERT INTO Participation (EmployeeID, ProjectID)
-    VALUES (#{employeeId}, #{projectId})
-  </insert>
-
-  <delete id="deleteParticipation">
-    DELETE FROM Participation
-     WHERE EmployeeID = #{employeeId}
-       AND ProjectID  = #{projectId}
+  <!-- 투입 취소 후 그 참여에 투입이 하나도 남지 않았으면 참여도 지운다 (DAR-020). "개수 세고 지우기"를 문장 하나로 -->
+  <delete id="deleteParticipationIfEmpty">
+    DELETE FROM Participation pa
+     WHERE pa.EmployeeID = #{employeeId}
+       AND pa.ProjectID  = #{projectId}
+       AND NOT EXISTS (SELECT 1 FROM Assignment a
+                        WHERE a.EmployeeID = pa.EmployeeID
+                          AND a.ProjectID  = pa.ProjectID)
   </delete>
 
   <!-- AssignmentID는 IDENTITY. Oracle은 대문자 컬럼명으로 생성 키를 돌려준다 -->
@@ -107,6 +112,15 @@
   </delete>
 
   <!-- ===================== B 메서드 (AssignmentRuleService) ===================== -->
+
+  <!-- #6 프로젝트 참여자 (C-10) -->
+  <select id="existsParticipation" resultType="boolean">
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM Participation
+                              WHERE EmployeeID = #{employeeId}
+                                AND ProjectID  = #{projectId})
+                THEN 1 ELSE 0 END
+      FROM dual
+  </select>
 
   <!-- #3 끝나지 않은 투입 (A-15 직군 변경, A-18 퇴직 처리) -->
   <select id="existsOpenAssignment" resultType="boolean">

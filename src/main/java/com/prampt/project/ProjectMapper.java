@@ -16,6 +16,8 @@ public interface ProjectMapper {
     ProjectRow findRow(@Param("projectId") String projectId);
     /** 같은 프로젝트의 투입·일자 쓰기를 직렬화합니다 (DAR-006·007 동시 등록 방지). 투입 쪽도 이것을 씁니다. */
     ProjectRow lockRow(@Param("projectId") String projectId);
+    /** 투입이 속한 프로젝트를 잠금. 투입을 먼저 읽지 않고 바로 잠그기 위함 (B-11, B-12). 투입이 없으면 null */
+    ProjectRow lockRowByAssignment(@Param("assignmentId") long assignmentId);
 
     // 쓰기 (B-03 ~ B-08)
     int insert(@Param("projectId") String projectId, @Param("req") ProjectRequest request);
@@ -24,8 +26,8 @@ public interface ProjectMapper {
     int delete(@Param("projectId") String projectId);
 
     // 프로젝트 단위로 투입·참여를 다루는 SQL (B-04 기간 검사, B-05 등록 취소, B-06·07 중단 정리)
-    int countAssignmentsOutside(@Param("projectId") String projectId, @Param("startDate") LocalDate startDate,
-                                @Param("actualEndDate") LocalDate actualEndDate);
+    boolean existsAssignmentsOutside(@Param("projectId") String projectId, @Param("startDate") LocalDate startDate,
+                                     @Param("actualEndDate") LocalDate actualEndDate);
     int deleteAssignments(@Param("projectId") String projectId);
     int deleteParticipations(@Param("projectId") String projectId);
     int deleteAssignmentsStartingAfter(@Param("projectId") String projectId, @Param("date") LocalDate date);
