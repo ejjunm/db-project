@@ -35,7 +35,7 @@ class CModuleIntegrationTest {
 
     private MockHttpSession session(String id, String role) {
         MockHttpSession s = new MockHttpSession();
-        s.setAttribute("employeeId", id); s.setAttribute("authLevel", role); return s;
+        s.setAttribute(com.prampt.common.auth.LoginSession.KEY, new com.prampt.common.auth.SessionUser(id, "테스트", role)); return s;
     }
     private MockHttpSession manager() { return session("20240001", "경영진"); }
     private MockHttpSession employee() { return session("20240002", "일반직원"); }

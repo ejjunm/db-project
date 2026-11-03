@@ -1,29 +1,32 @@
 package com.prampt.common.access;
 
+import com.prampt.common.auth.LoginSession;
+import com.prampt.common.auth.SessionUser;
+import com.prampt.common.code.CodeValues;
+
 import com.prampt.common.BusinessException;
 import com.prampt.common.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 
 public final class CSessionAccess {
     private CSessionAccess() {}
 
+    /** A 로그인이 저장한 세션 사용자(LoginSession)를 읽는다. 없으면 401, 권한 값이 이상하면 403. */
     public static String employeeId(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        if (session == null || !(session.getAttribute("employeeId") instanceof String id)
-                || !id.matches("[0-9]{8}")) {
+        SessionUser user = LoginSession.current(request)
+            .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_REQUIRED));
+        if (user.employeeId() == null || !user.employeeId().matches("[0-9]{8}")) {
             throw new BusinessException(ErrorCode.AUTH_REQUIRED);
         }
-        Object level = session.getAttribute("authLevel");
-        if (!"일반직원".equals(level) && !"경영진".equals(level)) {
+        if (!CodeValues.EMPLOYEE.equals(user.authLevel()) && !CodeValues.MANAGER.equals(user.authLevel())) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
-        return id;
+        return user.employeeId();
     }
 
     public static void require(HttpServletRequest request, boolean managerOnly) {
         employeeId(request);
-        if (managerOnly && !"경영진".equals(request.getSession(false).getAttribute("authLevel"))) {
+        if (managerOnly && !LoginSession.current(request).orElseThrow().isManager()) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
     }
