@@ -74,7 +74,7 @@ public class ProjectService {
                 throw conflict("DAR-004", "중단일자가 새 기간을 벗어납니다.");
             }
             LocalDate actualEndDate = suspendDate != null ? suspendDate : request.endDate();
-            if (projectMapper.countAssignmentsOutside(projectId, request.startDate(), actualEndDate) > 0) {
+            if (projectMapper.existsAssignmentsOutside(projectId, request.startDate(), actualEndDate)) {
                 throw conflict("DAR-005", "새 기간을 벗어나는 투입이 있습니다. 투입 기간을 먼저 조정하세요.");
             }
         }
