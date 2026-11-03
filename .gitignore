@@ -1,11 +1,18 @@
+# macOS
+.DS_Store
+
+# Maven build output
 target/
+
+# Local environment files
+.env
+.env.*
+!.env.example
 .idea/
 .vscode/
 *.iml
 .tools/
 .local/
-.env
-.env.*
 application-local.yml
 *.log
 *.class
