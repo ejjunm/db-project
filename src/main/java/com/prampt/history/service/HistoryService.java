@@ -20,5 +20,11 @@ public class HistoryService {
         if (mapper.countEmployee(employeeId) == 0) throw new BusinessException(ErrorCode.NOT_FOUND);
         return mapper.byEmployee(employeeId);
     }
-    public List<HistoryDto> onDate(LocalDate date) { return mapper.onDate(date); }
+    public List<HistoryDto> onDate(LocalDate date) {
+        // SFR-005-01: 과거 또는 오늘의 투입 이력만 조회한다. 오늘은 서버 날짜 기준이다.
+        if (date == null || date.isAfter(LocalDate.now())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        return mapper.onDate(date);
+    }
 }

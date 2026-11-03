@@ -22,11 +22,11 @@
 | C-07 | GET `/api/customers/{customerId}/contacts` | 경영진 | 200 담당자 배열 |
 | C-08 | POST `/api/customers/{customerId}/contacts` | 경영진 | 201 `{contactId}` |
 | C-09 | PUT `/api/contacts/{contactId}` | 경영진 | 204 |
-| C-13 | GET `/api/evaluations/me` | 로그인 | 200 본인이 평가자·입력자인 평가 배열 |
+| C-13 | GET `/api/evaluations/me` | 로그인 | 200 본인이 평가자·입력자인 평가 배열. 본인이 피평가자인 평가는 제외 |
 | C-14 | GET `/api/evaluations?employeeId=&projectId=&type=` | 경영진 | 200 `{averages, evaluations}` |
 | C-15 | GET `/api/history/me` | 로그인 | 200 본인 투입 이력 배열 |
 | C-16 | GET `/api/history/employees/{employeeId}` | 경영진 | 200 직원 투입 이력 배열 |
-| C-17 | GET `/api/history/assignments?date=YYYY-MM-DD` | 경영진 | 200 지정일 투입 배열 |
+| C-17 | GET `/api/history/assignments?date=YYYY-MM-DD` | 경영진 | 200 지정일 투입 배열. 과거·오늘만 허용, 미래는 400 |
 
 선택 조건을 사용하지 않을 때는 해당 파라미터를 생략한다. `category=`처럼 빈 값을 보내지 않는다.
 C-02·03 기술 등록·수정은 분담표의 SQL 시연 범위다. `database/c/04_skill_demo.sql`에 등록·수정·중복·분류 검증 예제를 추가했다. 실제 Oracle에서의 실행 확인은 남아 있다.
@@ -39,7 +39,8 @@ C-02·03 기술 등록·수정은 분담표의 SQL 시연 범위다. `database/c
 - 없는 고객사·담당자·직원·프로젝트는 해당 대상 조회/수정에서 404. 존재하는 대상의 조회 결과가 없으면 빈 배열.
 - 숫자 ID는 1~9999999999. 직원번호는 숫자 8자리, 프로젝트번호는 `P`와 숫자 7자리.
 - 기술 분류는 팀 DDL의 `언어`, `프레임워크`, `DBMS`, `도구`를 따른다. 분류가 NULL인 기술도 전체 목록에는 포함한다.
-- 이력은 투입 기간별 행을 유지하고 시작일·종료일 순으로 반환한다. 직원별·시점별 조회에는 퇴직자 이력도 포함한다. 지정 날짜의 시작·종료 당일을 모두 포함한다.
+- 이력은 투입 기간별 행을 유지하고 시작일·종료일 순으로 반환한다. 직원별·시점별 조회에는 퇴직자 이력도 포함한다. 지정 날짜의 시작·종료 당일을 모두 포함한다. C-17의 지정일은 과거 또는 오늘(서버 날짜 기준)이어야 하며 미래 날짜는 400 `INVALID_INPUT`이다(SFR-005-01).
+- C-13은 본인이 작성·입력한 평가 중 본인이 피평가자인 평가는 제외한다. PM이 본인에 대한 고객평가를 대리 입력한 경우에도 적용하며, 경영진에게도 동일하다(SER-007).
 - C-14는 직원번호 또는 프로젝트번호가 필요하다. 둘 다 있으면 교집합. 유형은 `고객`, `PM`, `동료` 중 선택.
 - 평가 결과 목록과 평균 모두 조회자 본인이 받은 평가를 제외한다. `Assignment`와 조인하지 않아 직무가 여러 개인 직원의 평가가 중복 집계되지 않는다.
 - 평균은 평가 유형별 `evaluationCount`, `workScoreAverage`, `commScoreAverage`로 반환하며 소수 둘째 자리까지 반올림한다. 결과가 없으면 평균·상세 모두 빈 배열이다.
