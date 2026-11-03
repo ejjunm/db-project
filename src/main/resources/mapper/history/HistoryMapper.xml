@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.prampt.history.mapper.HistoryMapper">
+  <sql id="rows">
+    SELECT a.AssignmentID AS assignmentId, a.EmployeeID AS employeeId, e.EmployeeName AS employeeName,
+           a.ProjectID AS projectId, p.ProjectName AS projectName, a.Role AS role,
+           a.AssignStartDate AS assignStartDate, a.AssignEndDate AS assignEndDate
+    FROM Assignment a JOIN Employee e ON e.EmployeeID = a.EmployeeID
+    JOIN Project p ON p.ProjectID = a.ProjectID
+  </sql>
+  <select id="countEmployee" resultType="int">SELECT COUNT(*) FROM Employee WHERE EmployeeID = #{employeeId}</select>
+  <select id="byEmployee" resultType="com.prampt.history.dto.HistoryDto">
+    <include refid="rows"/> WHERE a.EmployeeID = #{employeeId}
+    ORDER BY a.AssignStartDate, a.AssignEndDate, a.ProjectID, a.AssignmentID
+  </select>
+  <select id="onDate" resultType="com.prampt.history.dto.HistoryDto">
+    <include refid="rows"/>
+    WHERE a.AssignStartDate &lt;= #{date,jdbcType=DATE} AND a.AssignEndDate &gt;= #{date,jdbcType=DATE}
+    ORDER BY a.EmployeeID, a.ProjectID, a.AssignStartDate, a.AssignmentID
+  </select>
+</mapper>

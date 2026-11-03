@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.prampt.customer.mapper.CustomerMapper">
+  <select id="findAll" resultType="com.prampt.customer.dto.CustomerDtos$Customer">
+    SELECT CustomerID AS customerId, CustomerName AS customerName FROM Customer ORDER BY CustomerName, CustomerID
+  </select>
+  <select id="countCustomer" resultType="int">SELECT COUNT(*) FROM Customer WHERE CustomerID = #{id}</select>
+  <select id="countName" resultType="int">
+    SELECT COUNT(*) FROM Customer WHERE CustomerName = #{name}
+    <if test="excludeId != null">AND CustomerID != #{excludeId}</if>
+  </select>
+  <insert id="insertCustomer" useGeneratedKeys="true" keyProperty="customerId" keyColumn="CUSTOMERID">
+    INSERT INTO Customer (CustomerName) VALUES (#{customerName})
+  </insert>
+  <update id="updateCustomer">
+    UPDATE Customer SET CustomerName = #{customerName} WHERE CustomerID = #{customerId}
+  </update>
+  <select id="findContacts" resultType="com.prampt.customer.dto.CustomerDtos$Contact">
+    SELECT ContactID AS contactId, ContactName AS contactName, ContactInfo AS contactInfo
+    FROM CustomerContact WHERE CustomerID = #{customerId} ORDER BY ContactName, ContactID
+  </select>
+  <insert id="insertContact" useGeneratedKeys="true" keyProperty="contactId" keyColumn="CONTACTID">
+    INSERT INTO CustomerContact (CustomerID, ContactName, ContactInfo)
+    VALUES (#{customerId}, #{contactName}, #{contactInfo,jdbcType=VARCHAR})
+  </insert>
+  <update id="updateContact">
+    UPDATE CustomerContact SET ContactName = #{contactName}, ContactInfo = #{contactInfo,jdbcType=VARCHAR}
+    WHERE ContactID = #{contactId}
+  </update>
+</mapper>

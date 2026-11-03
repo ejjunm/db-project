@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- A-공통4 채번 (AS-17). 같은 연도 행을 FOR UPDATE로 잠가 동시 등록 시 같은 번호가 나오지 않게 함 -->
+<mapper namespace="com.prampt.common.id.IdCounterMapper">
+
+  <select id="lockLastNo" resultType="int" flushCache="true" useCache="false">
+    SELECT LastNo
+      FROM IdCounter
+     WHERE CounterType = #{counterType}
+       AND CounterYear = #{counterYear}
+       FOR UPDATE
+  </select>
+
+  <insert id="insert">
+    INSERT INTO IdCounter (CounterType, CounterYear, LastNo)
+    VALUES (#{counterType}, #{counterYear}, 0)
+  </insert>
+
+  <update id="increase">
+    UPDATE IdCounter
+       SET LastNo = LastNo + 1
+     WHERE CounterType = #{counterType}
+       AND CounterYear = #{counterYear}
+  </update>
+</mapper>

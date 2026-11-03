@@ -8,3 +8,13 @@ target/
 .env
 .env.*
 !.env.example
+.idea/
+.vscode/
+*.iml
+.tools/
+.local/
+.env
+.env.*
+application-local.yml
+*.log
+*.class

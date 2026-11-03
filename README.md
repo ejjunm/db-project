@@ -1,1 +1,38 @@
 # db-project
+
+## 개발 환경 버전
+
+| 항목 | 기준 버전 |
+| --- | --- |
+| Java JDK | 21 (기존 검증 환경: 21.0.12.1) |
+| Maven | 3.9.16 |
+| Oracle DB | Oracle AI Database Free 26ai, 23.26.3 |
+| Spring Boot | 3.5.16 |
+| MyBatis | 3.5.19 |
+| MyBatis Spring Boot Starter | 3.0.5 |
+| Oracle JDBC (ojdbc11) | 23.7.0.25.01 |
+| Swagger (springdoc-openapi) | 2.8.17 |
+
+Oracle DB는 기존에 준비한 설치 파일 기준입니다. 실제 DB 연결은 아직 검증하지 않았습니다.
+DB 서버 버전과 JDBC 드라이버 버전은 서로 다른 항목입니다.
+
+## C 담당 기능
+
+기술 목록, 고객사·담당자 관리, 참여 이력, 평가 조회를 추가했습니다.
+구현 항목·팀원 연동·실행 방법은 [C 개발 현황과 연동 방법](docs/C_개발현황과_연동.md)을 참고하세요.
+
+```bash
+mvn test
+```
+
+Oracle 없이도 자동 테스트를 실행할 수 있습니다. 일반 업무 실행에는 `oracle` 프로필과 실제 DB·서버 로그인 세션이 필요합니다.
+
+### Oracle 없이 Swagger에서 직접 체험
+
+```powershell
+mvn spring-boot:test-run "-Dspring-boot.run.main-class=com.prampt.demo.CDemoApplication"
+```
+
+`http://localhost:8081/swagger-ui.html`에서 **00 테스트 세션**의 MANAGER 또는 EMPLOYEE를 선택합니다.
+테스트 소스에만 있는 실행 모드로, 임시 메모리 DB를 사용하고 재시작하면 데이터가 초기화됩니다.
+단계별 입력값과 예상 결과는 [Swagger 직접 테스트 안내](docs/C_Swagger_직접테스트.md)를 참고하세요.
