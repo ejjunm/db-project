@@ -76,6 +76,6 @@ Before team acceptance, verify against the prepared Oracle database:
 
 This PR integrates the screens already present and replaces their demo behavior. It does not claim to implement every screen in the allocation workbook. Career/skill editing, full HR editing, customer/contact administration, manager evaluation reports, project editing/suspension, and assignment period editing remain separate UI work. Their available APIs can be connected in later changes.
 
-Evaluation creation (C-12), its participant/contact helpers (C-10/11), and incentive data (C-18) are not implemented by the checked `main` backend. No fake creation flow is exposed.
+Evaluation creation (C-12), its participant/contact helpers (C-10/11), and incentive data (C-18) now have backend implementations in this branch. Their UI flows still need to be connected. See `../docs/C_개발현황과_연동.md` for the request/response contract and access rules. These changes still need team review and Oracle integration verification.
 
 The C-only Swagger demo at port 8081 uses a limited temporary schema and is not a substitute for an A/B/C integration test against Oracle.

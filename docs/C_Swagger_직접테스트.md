@@ -26,7 +26,7 @@ Oracle 설치나 DB 접속정보 없이 테스트 전용 H2 메모리 DB와 샘�
 
 ## 1. 테스트 계정 선택
 
-맨 위 **00 테스트 세션**에서 `POST /api/demo/session/{role}`을 펼친다.
+맨 위 **00 테스트 세션**에서 `POST /demo/session/{role}`을 펼친다. A의 로그인 필수 경로인 `/api/**` 밖에 둔 테스트 전용 경로이며 운영 코드의 로그인 검사를 완화하지 않는다.
 
 - `role=MANAGER`: 경영진, 직원번호 `20240001`
 - `role=EMPLOYEE`: 일반직원, 직원번호 `20240002`
@@ -81,6 +81,7 @@ Oracle 설치나 DB 접속정보 없이 테스트 전용 H2 메모리 DB와 샘�
 
 - GET `/api/skills`: category 생략 → 초기 기술 5개.
 - category=`언어` → Java 1개.
+- category=`기타` → 업무분석 1개(최신 코드 정의서 반영).
 - category=`잘못된값` → 400.
 
 기술 등록·수정은 API가 아닌 SQL 시연 범위이므로 이 화면에는 등록·수정 항목이 없다.
@@ -91,11 +92,11 @@ Oracle 설치나 DB 접속정보 없이 테스트 전용 H2 메모리 DB와 샘�
 
 | 항목 | 입력 | 초기 데이터 기준 기대 결과 |
 | --- | --- | --- |
-| GET `/api/history/me` | 없음 | 관리자 본인의 PM 투입 이력 1개 |
-| GET `/api/history/employees/{employeeId}` | `20240002` | 이력 3개, 기간별 직무 확인 |
+| GET `/api/history/me` | 없음 | 관리자 본인의 PM 투입 이력 2개 |
+| GET `/api/history/employees/{employeeId}` | `20240002` | 이력 4개, 기간별 직무 확인 |
 | 같은 항목 | `20240003` | 퇴직자 이력 1개도 조회 |
 | 같은 항목 | `20240004` | 이력이 없는 직원이므로 빈 배열 |
-| GET `/api/history/assignments` | date=`2026-06-30` | 종료일 당일을 포함해 3개 |
+| GET `/api/history/assignments` | date=`2026-06-30` | 종료일 당일을 포함해 5개 |
 | 같은 항목 | date=`2026-07-01` | 다음 프로젝트 투입 1개 |
 
 없는 직원 `99999999` → 404. 잘못된 날짜 `2026-02-30` → 400.
@@ -112,16 +113,16 @@ Oracle 설치나 DB 접속정보 없이 테스트 전용 H2 메모리 DB와 샘�
 - 같은 항목에 employeeId=`20240001`만 지정 → averages와 evaluations가 모두 빈 배열. 경영진 본인이 받은 평가는 제외된다.
 - 검색 조건을 모두 생략 → 400. employeeId 또는 projectId 중 하나가 필요하다.
 
-등록된 평가는 테스트 시작 시 미리 넣어 둔 데이터다. 평가 등록 기능은 아직 개발 전이므로 등록 항목은 없다.
+위 결과는 초기 데이터 기준이다. 새 평가 등록 후에는 본인이 작성한 평가 목록이 늘어날 수 있다. 등록 체험에는 아래 `P2026003`을 사용한다.
 
 ## 7. 일반직원 권한과 로그아웃
 
 1. **00 테스트 세션**의 POST에서 `role=EMPLOYEE`로 전환한다.
-2. GET `/api/history/me` → 직원 `20240002`의 이력 3개.
+2. GET `/api/history/me` → 직원 `20240002`의 이력 4개.
 3. GET `/api/evaluations/me` → 본인이 작성한 동료평가 1개.
 4. GET `/api/skills` → 200.
 5. GET `/api/customers`, GET `/api/evaluations?projectId=P2026001` → 403 `ACCESS_DENIED`.
-6. DELETE `/api/demo/session` → 204, 로그아웃.
+6. DELETE `/demo/session` → 204, 로그아웃.
 7. GET `/api/skills` → 401 `AUTH_REQUIRED`.
 
 다시 MANAGER를 선택하면 경영진 테스트를 이어갈 수 있다.
@@ -137,6 +138,46 @@ Oracle 설치나 DB 접속정보 없이 테스트 전용 H2 메모리 DB와 샘�
 - GET `/api/common-check/error/409` → 409, `CONFLICT`
 - GET `/api/common-check/error/500` → 500, `INTERNAL_ERROR`; 내부 오류 내용은 응답에 표시되지 않음
 
+## 9. 새 평가 등록과 선택 목록 (C-10·11·12)
+
+초기화 직후 평가가 없는 완료 프로젝트 `P2026003`을 사용한다. 서버 오늘이 종료일인 2026-06-30보다 뒤여야 한다.
+
+1. MANAGER 선택 → GET `/api/projects/P2026003/members`: 직원 2명과 직무 배열 확인.
+2. GET `/api/projects/P2026003/customer-contacts`: 담당자 `contactId=1` 확인.
+3. POST `/api/projects/P2026003/evaluations`에 다음 본문 → 201, `evaluationId` 확인.
+
+```json
+{"evaluationType":"PM","evaluateeEmployeeId":"20240002","workScore":4,"commScore":5}
+```
+
+4. 똑같이 다시 등록 → 409 `DAR-013`. 신규 평가 ID가 추가되지 않아야 한다.
+5. MANAGER 상태에서 다음 고객평가 등록 → 201.
+
+```json
+{"evaluationType":"고객","evaluateeEmployeeId":"20240002","evaluatorContactId":1,"workScore":5,"commScore":4}
+```
+
+6. EMPLOYEE로 전환한 뒤 다음 동료평가 등록 → 201. 같은 계정으로 `/customer-contacts` 조회는 403.
+
+```json
+{"evaluationType":"동료","evaluateeEmployeeId":"20240001","workScore":4,"commScore":4}
+```
+
+7. 점수를 0, 6, 1.5로 변경 → 400. `evaluationDate`/`evaluatorEmployeeId`를 본문에 추가 → 400.
+8. MANAGER가 동료평가 등록 → 403. EMPLOYEE가 PM평가 등록 → 403. 직원 평가에서 피평가자를 본인으로 지정 → 400.
+9. MANAGER가 고객평가의 피평가자를 `20240001`로 등록 → 201. 그러나 C-13·14·18에서 본인이 받은 해당 평가와 평균은 보이지 않아야 한다.
+
+## 10. 인센티브 기초자료 (C-18)
+
+MANAGER 선택 → GET `/api/history/incentive`, from=`2026-01-01`, to=`2026-06-30`.
+
+- 200, `careerAsOfDate`와 직원별 `assignments`, `totalCareerMonths`, `evaluationAverages`를 확인한다. 퇴직자는 총경력이 null이다.
+- 직무가 여러 개인 직원도 각 평가의 `evaluationCount`가 투입 건수만큼 늘어나면 안 된다.
+- 평가 평균은 선택된 투입의 프로젝트 기준이다. 평가일을 위 기간으로 제한하지 않으므로 7월 이후 등록한 평가도 포함할 수 있다.
+- 조회자 본인의 `evaluationAverages`는 빈 배열이다. 다른 직원의 평가는 유형별로 확인한다.
+- from/to 중 하나만 입력하거나 시작일이 종료일보다 늦으면 400. 둘 다 생략하면 전체 이력을 조회한다.
+- EMPLOYEE 계정으로 조회하면 403이다.
+
 ## 자동 테스트
 
 서버를 켜 둔 채 별도 터미널에서도 실행할 수 있다. 자동 테스트 DB는 체험용 서버와 별개다.
@@ -144,6 +185,10 @@ Oracle 설치나 DB 접속정보 없이 테스트 전용 H2 메모리 DB와 샘�
 ```powershell
 mvn test
 ```
+
+자동 테스트는 H2·MockMvc·단위 테스트다. 평가 3유형, 권한/본인 결과 차단, 정수 점수, 중복·동시 등록, B의 평가 후 날짜 변경 차단, 집계 중복, A 세션과 테스트 계정의 연결을 확인한다. H2에 없는 `MONTHS_BETWEEN`은 날짜 전용 테스트 대역을 사용한다. Oracle의 실제 잠금·제약조건·날짜 계산 검증은 별도로 필요하다.
+
+2026-11-06 검증: `mvn test` **116개 통과, 실패/오류 0개**. 위 체험 실행 명령으로 서버를 기동한 후 실제 HTTP로 세션 전환, 참여자/담당자 조회, 평가 3유형 등록, 중복 409, 인센티브 조회, 권한 403, 로그아웃 및 인증 401까지 12개 요청을 확인했다. Swagger 화면을 직접 누른 검증이나 실제 Oracle 검증은 아니다.
 
 ## 실행 방식 구분
 

@@ -62,6 +62,9 @@ public class ProjectService {
     public void update(String projectId, ProjectRequest request) {
         checkPeriod(request);
         ProjectRow project = lock(projectId);
+        if (evaluationRules.hasCustomerEvaluationOutsideCustomer(projectId, request.customerId())) {
+            throw conflict("DAR-009", "기존 고객평가 담당자의 소속과 달라지는 발주처 변경은 할 수 없습니다.");
+        }
         boolean datesChanged = !project.startDate().equals(request.startDate())
             || !project.endDate().equals(request.endDate());
         if (datesChanged) {

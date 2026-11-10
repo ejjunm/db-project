@@ -21,7 +21,7 @@ public class SkillController {
     @Operation(summary = "C-01 기술 목록 조회")
     @GetMapping("/api/skills")
     public List<SkillDto> list(@RequestParam(required = false)
-            @Pattern(regexp = "언어|프레임워크|DBMS|도구") String category) {
+            @Pattern(regexp = com.prampt.common.code.CodeValues.SKILL_CATEGORY) String category) {
         return mapper.findAll(category);
     }
 }

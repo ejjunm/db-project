@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 /**
  * 다른 담당에게 제공하는 직원 메서드 ('서로 호출하는 메서드' 시트).
@@ -29,5 +30,12 @@ public class EmployeeService implements EmployeeRules {
     /** #9. 재직 중이면 true. 없는 직원이거나 퇴직이면 false (DAR-009). */
     public boolean isActive(String employeeId) {
         return CodeValues.ACTIVE.equals(mapper.findEmploymentStatus(employeeId));
+    }
+
+    /** 평가 등록 중 퇴직 처리가 끼어들지 않도록 직원 행을 잠근 뒤 재직 여부를 확인한다. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockActive(String employeeId) {
+        var row = mapper.lockForUpdate(employeeId);
+        return row != null && CodeValues.ACTIVE.equals(row.employmentStatus());
     }
 }

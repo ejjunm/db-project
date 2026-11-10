@@ -27,4 +27,8 @@ public final class CodeValues {
 
     /** 기술등급 (CK_Employee_TechGrade). 경영진이 부여하며 그전에는 NULL. */
     public static final String TECH_GRADE = "^(초급|중급|고급|특급)$";
+
+    /** 최종 DDL / 표준 코드 정의서 v1.1. */
+    public static final String SKILL_CATEGORY = "^(언어|프레임워크|DBMS|도구|기타)$";
+    public static final String EVALUATION_TYPE = "^(고객|PM|동료)$";
 }

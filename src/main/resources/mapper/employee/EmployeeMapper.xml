@@ -61,7 +61,7 @@
              NVL((SELECT SUM(MONTHS_BETWEEN(c.EndDate + 1, c.StartDate))
                     FROM Career c
                    WHERE c.EmployeeID = e.EmployeeID), 0)
-           + GREATEST(MONTHS_BETWEEN(#{today} + 1, e.HireDate), 0)
+           + GREATEST(MONTHS_BETWEEN(CAST(#{today,jdbcType=DATE} AS DATE) + 1, e.HireDate), 0)
            )
     END
   </sql>

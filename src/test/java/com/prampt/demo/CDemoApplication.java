@@ -36,7 +36,7 @@ public class CDemoApplication {
         settings.put("spring.datasource.hikari.driver-class-name", "org.h2.Driver");
         settings.put("spring.sql.init.mode", "always");
         settings.put("spring.sql.init.schema-locations", "classpath:c-module/schema.sql");
-        settings.put("spring.sql.init.data-locations", "classpath:c-module/data.sql");
+        settings.put("spring.sql.init.data-locations", "classpath:c-module/data.sql,classpath:c-module/evaluation-demo.sql");
         settings.put("springdoc.swagger-ui.tags-sorter", "alpha");
         settings.put("springdoc.swagger-ui.operations-sorter", "alpha");
         return settings;

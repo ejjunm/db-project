@@ -7,15 +7,15 @@
 **진행 상태 참고**
 
 - 기존 업무 API 12개의 코드는 main에 병합되어 있다.
-- C-13·C-17은 2026-11-03 요구사항 검토 후 보완했다. 보완 코드의 자동 테스트는 통과했지만 Swagger 재확인·추가 커밋·푸시·main 병합 전이므로 **진행 중**으로 표시한다. 해당 확인과 수정 병합 후 완료로 변경한다.
-- 나머지 구현된 업무 API 10개는 기존 검증·병합 상태에 따라 **완료**로 유지한다.
-- C-10·11·12·18: 미구현이므로 **예정**으로 표시. 요청·응답은 예정 명세.
+- 2026-11-03의 C-13·C-17 보완은 main에 반영되어 있다. 11-06에는 C-01 기술 분류, C-17의 공통 날짜 기준을 추가로 맞췄다.
+- C-10·11·12·18은 11-06에 구현했다. 이번 수정/추가 항목은 Swagger 확인·Oracle 통합·PR 병합이 남아 **진행 중**으로 표시한다.
+- 기존 항목의 완료 표시는 이전 검증·병합 상태를 유지한 것이다. 현재 브랜치의 자동 테스트 통과만으로 새 항목을 완료로 바꾸지 않는다.
 - C-02·03: 분담표의 구현 범위에 따라 HTTP API 대신 SQL 시연으로 준비.
 - 실제 Oracle 연결 및 팀원 로그인·화면과의 통합 검증은 남아 있음.
 
 | No   | 기능             | Method | URL                                           | 권한                 | 요청                                                   | 응답                                                | 중요도 | 상태   |
 | ---- | -------------- | ------ | --------------------------------------------- | ------------------ | ---------------------------------------------------- | ------------------------------------------------- | --- | ---- |
-| C-01 | 기술 목록 조회       | GET    | `/api/skills`                                 | 로그인                | Query: `category` 선택                                 | 200 기술 목록: `skillId, skillName, category`         | 중   | 완료 |
+| C-01 | 기술 목록 조회 | GET | `/api/skills` | 로그인 | Query: `category` 선택(기타 포함 5종) | 200 기술 목록: `skillId, skillName, category` | 중 | 진행 중 |
 | C-02 | 기술 등록          | SQL    | —                                             | 경영진 기능을 SQL로 시연    | `skillName, category`                                | 생성된 `SkillID` 확인                                  | 하   | 진행 중 |
 | C-03 | 기술 수정          | SQL    | —                                             | 경영진 기능을 SQL로 시연    | 수정 대상 `SkillID`, 변경값                                 | 변경 결과 확인                                          | 하   | 진행 중 |
 | C-04 | 고객사 목록 조회      | GET    | `/api/customers`                              | 경영진                | 없음                                                   | 200 고객사 목록: `customerId, customerName`            | 상   | 완료 |
@@ -24,26 +24,29 @@
 | C-07 | 고객사 담당자 목록     | GET    | `/api/customers/{customerId}/contacts`        | 경영진                | Path: `customerId`                                   | 200 담당자 목록: `contactId, contactName, contactInfo` | 중   | 완료 |
 | C-08 | 고객사 담당자 등록     | POST   | `/api/customers/{customerId}/contacts`        | 경영진                | Path: `customerId`; Body: `contactName, contactInfo` | 201 `{contactId}`                                 | 중   | 완료 |
 | C-09 | 담당자 수정         | PUT    | `/api/contacts/{contactId}`                   | 경영진                | Path: `contactId`; Body: `contactName, contactInfo`  | 204, 본문 없음                                        | 중   | 완료 |
-| C-10 | 프로젝트 참여자 목록    | GET    | `/api/projects/{projectId}/members`           | 해당 프로젝트 참여자 또는 경영진 | Path: `projectId`                                    | 참여자 이름·역할 목록. 직원번호 포함 여부 미정                       | 상   | 예정   |
-| C-11 | 발주처 담당자 조회     | GET    | `/api/projects/{projectId}/customer-contacts` | 해당 프로젝트 PM         | Path: `projectId`                                    | 담당자 목록: `contactId, contactName`                  | 상   | 예정   |
-| C-12 | 고객·PM·동료 평가 등록 | POST   | `/api/projects/{projectId}/evaluations`       | 로그인 및 유형별 평가 권한 충족 | Path: `projectId`; Body: 아래 평가 등록 필드 참고              | `{evaluationId}`                                  | 상   | 예정   |
-| C-13 | 내가 작성·입력한 평가 | GET | `/api/evaluations/me` | 로그인 | 없음. 서버 세션으로 본인 확인 | 200 평가 목록: 프로젝트·유형·피평가자·점수·내용·평가일. 본인이 피평가자인 평가는 제외 | 중 | 진행 중 |
+| C-10 | 프로젝트 참여자 목록 | GET | `/api/projects/{projectId}/members` | 해당 프로젝트 참여자 또는 경영진 | Path: `projectId` | 200 `[{employeeId, employeeName, roles}]` | 상 | 진행 중 |
+| C-11 | 발주처 담당자 조회 | GET | `/api/projects/{projectId}/customer-contacts` | 해당 프로젝트 PM | Path: `projectId` | 200 `[{contactId, contactName}]` | 상 | 진행 중 |
+| C-12 | 고객·PM·동료 평가 등록 | POST | `/api/projects/{projectId}/evaluations` | 로그인 및 유형별 평가 권한 충족 | Path: `projectId`; Body: 아래 필드 | 201 `{evaluationId}` | 상 | 진행 중 |
+| C-13 | 내가 작성·입력한 평가 | GET | `/api/evaluations/me` | 로그인 | 없음. 서버 세션으로 본인 확인 | 200 평가 목록: 프로젝트·유형·피평가자·점수·내용·평가일. 본인이 피평가자인 평가는 제외 | 중 | 완료 |
 | C-14 | 평가 결과 조회       | GET    | `/api/evaluations`                            | 경영진                | Query: `employeeId` 또는 `projectId`, `type` 선택        | 200 `{averages, evaluations}`                     | 상   | 완료 |
 | C-15 | 내 참여 이력        | GET    | `/api/history/me`                             | 로그인                | 없음. 서버 세션으로 본인 확인                                    | 200 투입 이력 목록: 프로젝트·직무·투입 기간 등                     | 상   | 완료 |
 | C-16 | 직원별 참여 이력      | GET    | `/api/history/employees/{employeeId}`         | 경영진                | Path: `employeeId`                                   | 200 투입 이력 목록. 퇴직자 포함                              | 중   | 완료 |
 | C-17 | 특정 시점 투입 조회 | GET | `/api/history/assignments` | 경영진 | Query: `date` (`YYYY-MM-DD`), 과거 또는 오늘만 허용 | 200 직원·프로젝트·직무·투입 기간 목록. 미래 날짜는 400 | 중 | 진행 중 |
-| C-18 | 인센티브 기초자료 조회   | GET    | `/api/history/incentive`                      | 경영진                | 조회 기간. 파라미터 형식 미정                                    | 직원별 프로젝트·직무·투입 기간·총경력·평가 평균                       | 중   | 예정   |
+| C-18 | 인센티브 기초자료 조회 | GET | `/api/history/incentive` | 경영진 | Query: `from`, `to` (YYYY-MM-DD), 함께 지정 또는 모두 생략 | 200 `{from, to, careerAsOfDate, employees}`. 직원별 투입·총경력·유형별 평가 평균 | 중 | 진행 중 |
 
 **명세 보충**
 
 - C-02·03은 SQL 작성 단계이며 실제 Oracle 실행 확인 전이다. 현재 시연 스크립트에는 기술 등록·분류 수정·중복 및 잘못된 분류 검사가 들어 있다.
 - C-09는 이름·연락처만 수정한다. 소속 고객사 변경은 포함하지 않는다.
-- C-12의 예정 요청 필드는 `evaluationType`, `evaluateeEmployeeId`, `evaluatorContactId`, `workScore`, `workComment`, `commScore`, `commComment`이다. `evaluatorContactId`는 고객평가에 사용하며, 직원 평가자·대리 입력자는 서버 세션에서 결정한다.
+- C-12 요청 필드는 `evaluationType`, `evaluateeEmployeeId`, `evaluatorContactId`, `workScore`, `workComment`, `commScore`, `commComment`이다. `evaluatorContactId`는 고객평가에서만 필수이며 PM·동료평가에는 생략한다. 직원 평가자·대리 입력자는 세션, 평가일은 공통 Clock으로 결정한다. 점수는 필수 1~5 정수, 코멘트는 선택·최대 1000자다.
+- C-12는 실제 종료일 다음 날부터 재직 참여자에 대해 등록한다. PM은 PM평가, PM 이외 참여자는 동료평가를 사용한다. 고객평가 대리 입력은 PM만 가능하다. 직원 자기평가는 금지하되 고객이 PM을 평가하고 PM이 입력하는 것은 허용한다. 중복 출처는 409 `DAR-013`이다.
+- C-12는 B와 동일한 프로젝트 행 잠금, A의 직원 행 잠금을 사용한다. 평가가 등록되면 B의 기존 평가 존재 검사에 따라 프로젝트 일자 변경이 차단된다.
+- B의 발주처 변경 시에도 C의 검사를 연결해 기존 고객평가 담당자의 소속과 어긋나는 변경을 409 `DAR-009`로 차단한다.
 - 평가 유형의 실제 코드값은 `고객`, `PM`, `동료`를 사용한다.
 - C-13은 본인이 작성하거나 대리 입력한 평가를 조회하되, 본인이 피평가자인 평가는 제외한다(SER-007). PM이 자신에 대한 고객평가를 대리 입력한 경우에도 제외하며 경영진도 동일하게 적용한다.
 - C-14는 직원 또는 프로젝트 조건이 필요하며, 둘 다 지정하면 두 조건을 모두 적용한다. 조회자 본인이 받은 평가는 상세와 평균에서 모두 제외한다.
 - C-17은 과거 또는 오늘(서버 날짜 기준)만 조회할 수 있다(SFR-005-01). 미래 날짜는 HTTP 400, 오류 코드 `INVALID_INPUT`을 공통 오류 응답으로 반환한다. 투입 시작일과 종료일 당일은 모두 포함한다.
-- C-18은 인센티브 판단용 자료를 제공하며 금액을 계산하지 않는다.
+- C-18은 지정 기간과 겹치는 투입 및 해당 직원·프로젝트의 평가 평균을 반환한다. 평가일은 기간 필터로 제한하지 않는다. 총경력은 A의 공통 SQL로 오늘 기준 계산하고 퇴직자는 null이다. 본인이 받은 평가는 평균에서도 제외하며 금액은 계산하지 않는다. 자세한 응답 구조는 `C_개발현황과_연동.md`에 있다.
 - 공통 오류 응답은 `{code, message}` 형식이다. 대표 상태는 입력 오류 400, 인증 필요 401, 권한 부족 403, 대상 없음 404, 중복 409이다.
 
 **분담표의 공통 담당 항목 — HTTP API가 아닌 공통 모듈**

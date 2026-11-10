@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.prampt.history.mapper.IncentiveMapper">
+  <!-- 선택 기간과 겹치는 투입. 두 끝 날짜를 포함하며 저장된 원래 투입 기간을 반환한다. -->
+  <sql id="period">
+    <if test="from != null">
+      AND a.AssignStartDate &lt;= #{to,jdbcType=DATE} AND a.AssignEndDate &gt;= #{from,jdbcType=DATE}
+    </if>
+  </sql>
+  <select id="assignments" resultType="com.prampt.history.dto.IncentiveDtos$Row">
+    SELECT e.EmployeeID, e.EmployeeName, e.EmploymentStatus,
+           <include refid="com.prampt.employee.EmployeeMapper.totalCareerMonths"/> AS TotalCareerMonths,
+           a.AssignmentID, a.ProjectID, p.ProjectName, a.Role, a.AssignStartDate, a.AssignEndDate
+      FROM Assignment a JOIN Employee e ON e.EmployeeID = a.EmployeeID
+      JOIN Project p ON p.ProjectID = a.ProjectID
+     WHERE 1 = 1 <include refid="period"/>
+     ORDER BY e.EmployeeID, a.ProjectID, a.AssignStartDate, a.AssignmentID
+  </select>
+  <!-- Assignment를 직접 조인하면 재투입·여러 직무만큼 평가 건수가 증가한다.
+       EXISTS로 대상 프로젝트만 고르고 평가 원본에서 직원·프로젝트·유형별 집계한다.
+       기간 조건은 투입 선택용이며 평가일 필터가 아니다. SER-007은 이 경로에도 적용한다. -->
+  <select id="averages" resultType="com.prampt.history.dto.IncentiveDtos$AverageRow">
+    SELECT v.EvaluateeEmployeeID AS EmployeeID, v.ProjectID, v.EvaluationType,
+           COUNT(*) AS EvaluationCount, ROUND(AVG(v.WorkScore), 2) AS WorkScoreAverage,
+           ROUND(AVG(v.CommScore), 2) AS CommScoreAverage
+      FROM Evaluation v
+     WHERE v.EvaluateeEmployeeID != #{viewerId}
+       AND EXISTS (SELECT 1 FROM Assignment a
+                    WHERE a.EmployeeID = v.EvaluateeEmployeeID AND a.ProjectID = v.ProjectID
+                    <include refid="period"/>)
+     GROUP BY v.EvaluateeEmployeeID, v.ProjectID, v.EvaluationType
+     ORDER BY v.EvaluateeEmployeeID, v.ProjectID, v.EvaluationType
+  </select>
+</mapper>

@@ -5,6 +5,7 @@ import java.util.Optional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 /**
  * C 담당이 호출하는 B 메서드 중 Project 테이블 기준인 것.
@@ -26,5 +27,11 @@ public class ProjectRuleService {
     /** 실제 종료일 = NVL(중단일자, 종료일자). C-12 평가 시점 (DAR-014). 없는 프로젝트면 empty */
     public Optional<LocalDate> findActualEndDate(String projectId) {
         return Optional.ofNullable(mapper.findActualEndDate(projectId));
+    }
+
+    /** C-12와 B의 일자 변경을 같은 프로젝트 행 잠금으로 직렬화한다. 호출자의 쓰기 트랜잭션 필수. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<LocalDate> lockActualEndDate(String projectId) {
+        return Optional.ofNullable(mapper.lockRow(projectId)).map(row -> row.actualEndDate());
     }
 }
