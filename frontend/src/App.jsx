@@ -10,6 +10,11 @@ import ProjectAssignmentsPage from './pages/ProjectAssignmentsPage'
 import ProjectCreatePage from './pages/ProjectCreatePage'
 import ProjectDetailPage from './pages/ProjectDetailPage'
 import ProjectsPage from './pages/ProjectsPage'
+import CustomersPage from './pages/CustomersPage'
+import EvaluationCreatePage from './pages/EvaluationCreatePage'
+import EvaluationResultsPage from './pages/EvaluationResultsPage'
+import HistoryManagementPage from './pages/HistoryManagementPage'
+import IncentivePage from './pages/IncentivePage'
 import { getSession, logout } from './services/auth'
 import { getUserPermissions } from './services/permissions'
 
@@ -53,8 +58,13 @@ export default function App() {
       <Route path="me" element={<MyWorkspacePage user={user} onUserChange={setUser} mode="profile" />} />
       <Route path="me/history" element={<MyWorkspacePage key="history" mode="history" />} />
       <Route path="evaluations/me" element={<MyWorkspacePage key="evaluations" mode="evaluations" />} />
+      <Route path="evaluations/new" element={<EvaluationCreatePage user={user} />} />
+      <Route path="evaluations/results" element={manager(<EvaluationResultsPage user={user} />)} />
       <Route path="forbidden" element={<AccessDeniedPage user={user} />} />
       <Route path="admin/permissions" element={manager(<PermissionManagementPage user={user} />)} />
+      <Route path="admin/history" element={manager(<HistoryManagementPage />)} />
+      <Route path="admin/incentive" element={manager(<IncentivePage user={user} />)} />
+      <Route path="customers" element={manager(<CustomersPage />)} />
       <Route path="projects" element={manager(<ProjectsPage />)} />
       <Route path="projects/new" element={manager(<ProjectCreatePage />)} />
       <Route path="projects/:projectId" element={manager(<ProjectDetailPage />)} />

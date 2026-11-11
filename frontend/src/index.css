@@ -62,3 +62,41 @@ button:disabled { cursor: wait; opacity: .6; }
 .content-page > .panel, .content-page > form { margin-bottom: 20px; }
 .wrap-cell { white-space: normal; min-width: 160px; overflow-wrap: anywhere; }
 .wrap-cell p { margin: 8px 0 0; }
+
+/* Shared forms and report layouts for the integrated management screens. */
+textarea { font: inherit; resize: vertical; }
+.field textarea { border: 1px solid #dce2dd; border-radius: 7px; background: white; padding: 14px; width: 100%; min-width: 0; color: #202c32; font-size: 13px; min-height: 110px; }
+.field textarea:focus { outline: none; border-color: #397b69; box-shadow: 0 0 0 3px #397b6915; }
+.tab-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.report-card { margin-bottom: 24px; overflow: hidden; }
+.report-card .panel-heading { flex-wrap: wrap; gap: 12px; }
+.report-card .panel-heading p { margin: 8px 0 0; color: #65736c; font-size: 12px; }
+.table-caption { margin: 0; padding: 18px 24px; font-size: 14px; border-top: 1px solid #e7ece7; }
+.report-summary { color: #557064; font-size: 13px; }
+.table-actions, .header-actions, .form-actions { flex-wrap: wrap; }
+.detail-list dd { overflow-wrap: anywhere; }
+.filter-panel > .help-text { margin: 0; }
+.filter-panel { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.filter-panel > label { min-width: 0; }
+.filter-panel .form-actions, .filter-panel .table-actions { align-self: end; }
+.account-list > h2 { padding: 20px 18px; margin: 0; font-size: 16px; }
+.record-card { padding: 18px 0; border-bottom: 1px solid #e7ece7; margin-bottom: 18px; }
+.record-card h3, .record-card h4 { margin: 0 0 8px; font-size: 15px; }
+.record-card p { margin-bottom: 8px; }
+.skill-list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
+.skill-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 9px 12px; border-radius: 8px; background: #edf5ed; font-size: 12px; }
+.form-panel > section, .form-panel > form { margin-top: 24px; }
+.stack { display: grid; gap: 20px; }
+.section-divider { border: 0; border-top: 1px solid #e7ece7; margin: 24px 0; }
+.inline-form { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.inline-form > .field { flex: 1; min-width: 180px; }
+.chip-list { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; list-style: none; }
+.chip-list li { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: #edf5ed; border-radius: 8px; }
+.panel details { padding: 18px 24px; }
+summary { cursor: pointer; font-weight: 600; }
+@media (max-width: 760px) {
+  .filter-panel { grid-template-columns: 1fr; }
+  .report-card .panel-heading, .table-caption { padding: 18px; }
+  .form-actions { flex-wrap: wrap; }
+  .form-actions .button { min-width: 120px; }
+}

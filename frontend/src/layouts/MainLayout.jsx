@@ -7,9 +7,14 @@ const menuItems = [
   { to: '/me', label: '내 정보', icon: '○', permission: PERMISSIONS.PROFILE_VIEW },
   { to: '/me/history', label: '내 참여 이력', icon: '↗', permission: PERMISSIONS.HISTORY_VIEW },
   { to: '/evaluations/me', label: '내 평가', icon: '✓', permission: PERMISSIONS.EVALUATION_VIEW },
+  { to: '/evaluations/new', label: '평가 작성', icon: '✎', permission: PERMISSIONS.EVALUATION_CREATE },
+  { to: '/evaluations/results', label: '평가 결과', icon: '▥', permission: PERMISSIONS.EVALUATION_REPORT },
   { to: '/projects', label: '프로젝트 목록', icon: '▤', permission: PERMISSIONS.PROJECT_VIEW },
   { to: '/projects/new', label: '프로젝트 생성', icon: '+', permission: PERMISSIONS.PROJECT_CREATE },
   { to: '/admin/permissions', label: '직원·권한 관리', icon: '⚙', permission: PERMISSIONS.PERMISSION_MANAGE },
+  { to: '/customers', label: '고객사·담당자', icon: '▣', permission: PERMISSIONS.CUSTOMER_MANAGE },
+  { to: '/admin/history', label: '직원 투입 이력', icon: '↗', permission: PERMISSIONS.HISTORY_MANAGE },
+  { to: '/admin/incentive', label: '인센티브 기초자료', icon: '₩', permission: PERMISSIONS.INCENTIVE_VIEW },
 ]
 
 export default function MainLayout({ user, permissions, onLogout }) {

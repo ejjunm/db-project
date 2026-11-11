@@ -22,6 +22,9 @@ export default function DashboardPage({ user, permissions }) {
         {canViewProfile && <Link to="/me"><span className="action-icon">○</span><h3>내 정보</h3><p>계정과 현재 권한 정보를 확인합니다.</p><span className="action-link">내 정보 보기 →</span></Link>}
         {canViewHistory && <Link to="/me/history"><span className="action-icon">↗</span><h3>내 참여 이력</h3><p>내가 참여한 프로젝트 이력을 확인합니다.</p><span className="action-link">참여 이력 보기 →</span></Link>}
         {canViewEvaluations && <Link to="/evaluations/me"><span className="action-icon">✓</span><h3>내 평가</h3><p>내가 작성하거나 입력한 평가를 확인합니다.</p><span className="action-link">평가 보기 →</span></Link>}
+        {hasPermission(permissions, PERMISSIONS.EVALUATION_CREATE) && <Link to="/evaluations/new"><span className="action-icon">✎</span><h3>평가 작성</h3><p>참여한 프로젝트의 동료·PM·고객 평가를 작성합니다.</p><span className="action-link">프로젝트 선택 →</span></Link>}
+        {hasPermission(permissions, PERMISSIONS.CUSTOMER_MANAGE) && <Link to="/customers"><span className="action-icon">▣</span><h3>고객사·담당자</h3><p>프로젝트 발주처와 고객 담당자를 관리합니다.</p><span className="action-link">고객사 관리 →</span></Link>}
+        {hasPermission(permissions, PERMISSIONS.INCENTIVE_VIEW) && <Link to="/admin/incentive"><span className="action-icon">₩</span><h3>인센티브 기초자료</h3><p>투입 이력과 평가 평균, 총 경력을 조회합니다.</p><span className="action-link">자료 조회 →</span></Link>}
       </div>
       <div className="notice">프로젝트 관리 기능은 경영진 계정에서 사용할 수 있습니다.</div>
     </>
