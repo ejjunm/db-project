@@ -1,6 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.prampt.evaluation.mapper.EvaluationMapper">
+  <select id="countCustomerEvaluationOutsideCustomer" resultType="int">
+    SELECT COUNT(*) FROM Evaluation v JOIN CustomerContact cc ON cc.ContactID = v.EvaluatorContactID
+     WHERE v.ProjectID = #{projectId} AND v.EvaluationType = '고객' AND cc.CustomerID != #{customerId}
+  </select>
+  <select id="countSource" resultType="int">
+    SELECT COUNT(*) FROM Evaluation
+     WHERE ProjectID = #{projectId} AND EvaluationType = #{evaluationType}
+       AND EvaluateeEmployeeID = #{evaluateeEmployeeId}
+    <choose>
+      <when test="evaluationType == '고객'">AND EvaluatorContactID = #{evaluatorContactId}</when>
+      <otherwise>AND EvaluatorEmployeeID = #{evaluatorEmployeeId}</otherwise>
+    </choose>
+  </select>
+  <insert id="insert" useGeneratedKeys="true" keyProperty="evaluationId" keyColumn="EVALUATIONID">
+    INSERT INTO Evaluation (ProjectID, EvaluationType, EvaluateeEmployeeID, EvaluatorEmployeeID,
+      EvaluatorContactID, InputByEmployeeID, WorkScore, WorkComment, CommScore, CommComment, EvaluationDate)
+    VALUES (#{projectId}, #{evaluationType}, #{evaluateeEmployeeId}, #{evaluatorEmployeeId,jdbcType=VARCHAR},
+      #{evaluatorContactId,jdbcType=NUMERIC}, #{inputByEmployeeId,jdbcType=VARCHAR},
+      #{workScore}, #{workComment,jdbcType=VARCHAR}, #{commScore}, #{commComment,jdbcType=VARCHAR}, #{evaluationDate,jdbcType=DATE})
+  </insert>
   <sql id="detailRows">
     SELECT v.EvaluationID AS evaluationId, v.ProjectID AS projectId, p.ProjectName AS projectName,
            v.EvaluationType AS evaluationType, v.EvaluateeEmployeeID AS evaluateeEmployeeId,

@@ -22,4 +22,9 @@ public class EvaluationRulesAdapter implements EvaluationRules {
     public boolean hasEvaluation(String projectId) {
         return evaluationService.existsByProject(projectId);
     }
+
+    @Override
+    public boolean hasCustomerEvaluationOutsideCustomer(String projectId, long customerId) {
+        return evaluationService.hasCustomerEvaluationOutsideCustomer(projectId, customerId);
+    }
 }

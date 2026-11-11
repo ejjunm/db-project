@@ -17,6 +17,11 @@ public class EvaluationService {
     public EvaluationService(EvaluationMapper mapper) { this.mapper = mapper; }
     public List<Item> writtenBy(String employeeId) { return mapper.writtenBy(employeeId); }
 
+    /** B가 프로젝트 행을 잠근 상태에서 발주처 변경 가능 여부를 검사한다. */
+    public boolean hasCustomerEvaluationOutsideCustomer(String projectId, long customerId) {
+        return mapper.countCustomerEvaluationOutsideCustomer(projectId, customerId) > 0;
+    }
+
     public Results results(String employeeId, String projectId, String type, String viewerId) {
         if (employeeId == null && projectId == null) throw new BusinessException(ErrorCode.INVALID_INPUT);
         if ((employeeId != null && mapper.countEmployee(employeeId) == 0)

@@ -1,14 +1,24 @@
--- H2 자동 테스트 전용. D 담당 a2b8ba6 DDL의 C 관련 컬럼·키를 반영한 최소 스키마.
+-- H2 자동 테스트 전용. main cb3e9a4의 C 및 A/B 연동에 필요한 컬럼·제약조건을 반영.
 -- Oracle용 운영 DDL이 아니며 실제 DB에 실행하지 않는다.
 DROP ALL OBJECTS;
+CREATE ALIAS MONTHS_BETWEEN FOR "com.prampt.demo.OracleDateFunctions.monthsBetween";
 CREATE TABLE Employee (
  EmployeeID VARCHAR(8) PRIMARY KEY, EmployeeName VARCHAR(50) NOT NULL,
- EmploymentStatus VARCHAR(10) NOT NULL CHECK (EmploymentStatus IN ('재직','퇴직'))
+ EmploymentStatus VARCHAR(10) NOT NULL CHECK (EmploymentStatus IN ('재직','퇴직')),
+ HireDate DATE DEFAULT DATE '2024-01-01' NOT NULL,
+ JobGroup VARCHAR(10) DEFAULT '개발' NOT NULL, Password VARCHAR(255) DEFAULT 'test-only' NOT NULL,
+ UpdatedAt DATE DEFAULT CURRENT_DATE NOT NULL
+);
+CREATE TABLE Career (
+ CareerID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ EmployeeID VARCHAR(8) NOT NULL REFERENCES Employee(EmployeeID), CompanyName VARCHAR(100) NOT NULL,
+ StartDate DATE NOT NULL, EndDate DATE NOT NULL, RoleDescription VARCHAR(100), WorkDescription VARCHAR(1000),
+ CHECK (StartDate <= EndDate)
 );
 CREATE TABLE Skill (
  SkillID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
- SkillName VARCHAR(50) NOT NULL UNIQUE, Category VARCHAR(10),
- CHECK (Category IS NULL OR Category IN ('언어','프레임워크','DBMS','도구'))
+ SkillName VARCHAR(50) NOT NULL UNIQUE, Category VARCHAR(10) NOT NULL,
+ CHECK (Category IN ('언어','프레임워크','DBMS','도구','기타'))
 );
 CREATE TABLE Customer (
  CustomerID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -45,5 +55,10 @@ CREATE TABLE Evaluation (
  EvaluationDate DATE NOT NULL,
  FOREIGN KEY (EvaluateeEmployeeID,ProjectID) REFERENCES Participation(EmployeeID,ProjectID),
  FOREIGN KEY (EvaluatorEmployeeID,ProjectID) REFERENCES Participation(EmployeeID,ProjectID),
- FOREIGN KEY (InputByEmployeeID,ProjectID) REFERENCES Participation(EmployeeID,ProjectID)
+ FOREIGN KEY (InputByEmployeeID,ProjectID) REFERENCES Participation(EmployeeID,ProjectID),
+ CONSTRAINT UQ_Evaluation_Source UNIQUE (ProjectID,EvaluationType,EvaluateeEmployeeID,EvaluatorEmployeeID,EvaluatorContactID),
+ CHECK (EvaluationType IN ('고객','PM','동료')),
+ CHECK ((EvaluationType='고객' AND EvaluatorContactID IS NOT NULL AND EvaluatorEmployeeID IS NULL AND InputByEmployeeID IS NOT NULL)
+     OR (EvaluationType IN ('PM','동료') AND EvaluatorEmployeeID IS NOT NULL AND EvaluatorContactID IS NULL AND InputByEmployeeID IS NULL)),
+ CHECK (EvaluatorEmployeeID IS NULL OR EvaluatorEmployeeID <> EvaluateeEmployeeID)
 );

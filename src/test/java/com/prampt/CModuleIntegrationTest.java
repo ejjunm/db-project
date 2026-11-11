@@ -33,6 +33,7 @@ class CModuleIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
     @Autowired EvaluationService evaluations;
+    @Autowired java.time.Clock clock;
 
     private MockHttpSession session(String id, String role) {
         MockHttpSession s = new MockHttpSession();
@@ -183,7 +184,7 @@ class CModuleIntegrationTest {
     }
 
     @Test void asOfDateAllowsTodayAndPastButRejectsFuture() throws Exception {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         for (LocalDate date : new LocalDate[]{today.minusDays(1), today}) {
             mvc.perform(get("/api/history/assignments").param("date", date.toString()).session(manager()))
                 .andExpect(status().isOk());
@@ -246,13 +247,14 @@ class CModuleIntegrationTest {
         assertThat(evaluations.existsByProject("P2026002")).isFalse();
     }
 
-    @Test void swaggerIncludesAllTwelveBusinessOperations() throws Exception {
+    @Test void swaggerIncludesAllSixteenBusinessOperations() throws Exception {
         var doc = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString());
         for (String path : new String[]{"/api/skills", "/api/customers", "/api/customers/{customerId}",
                 "/api/customers/{customerId}/contacts", "/api/contacts/{contactId}",
                 "/api/history/me", "/api/history/employees/{employeeId}", "/api/history/assignments",
-                "/api/evaluations/me", "/api/evaluations"}) {
+                "/api/evaluations/me", "/api/evaluations", "/api/projects/{projectId}/members",
+                "/api/projects/{projectId}/customer-contacts", "/api/projects/{projectId}/evaluations", "/api/history/incentive"}) {
             assertThat(doc.path("paths").has(path)).as(path).isTrue();
         }
         assertThat(doc.path("paths").path("/api/customers").has("post")).isTrue();

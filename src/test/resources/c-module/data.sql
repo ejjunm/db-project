@@ -1,5 +1,5 @@
-INSERT INTO Employee VALUES ('20240001','관리자','재직'),('20240002','개발자','재직'),('20240003','퇴직자','퇴직'),('20240004','미투입','재직');
-INSERT INTO Skill(SkillName,Category) VALUES ('Java','언어'),('Spring','프레임워크'),('Oracle','DBMS'),('Git','도구'),('분류없음',NULL);
+INSERT INTO Employee(EmployeeID,EmployeeName,EmploymentStatus) VALUES ('20240001','관리자','재직'),('20240002','개발자','재직'),('20240003','퇴직자','퇴직'),('20240004','미투입','재직');
+INSERT INTO Skill(SkillName,Category) VALUES ('Java','언어'),('Spring','프레임워크'),('Oracle','DBMS'),('Git','도구'),('업무분석','기타');
 INSERT INTO Customer(CustomerName) VALUES ('한빛금융'),('새롬물류');
 INSERT INTO CustomerContact(CustomerID,ContactName,ContactInfo) VALUES (1,'담당자','02-1000-1001');
 INSERT INTO Project VALUES ('P2026001','완료 프로젝트',1,DATE '2026-01-01',DATE '2026-06-30',NULL);
