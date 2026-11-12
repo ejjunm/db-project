@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import useResource from '../hooks/useResource'
 import RemoteState from '../components/RemoteState'
 import AssignmentsTable from '../components/AssignmentsTable'
+import PageHeader from '../components/PageHeader'
 import { api } from '../services/api'
 import { STATUSES, todaySeoul } from '../services/domain'
 import { projectUpdateError, suspensionError } from '../services/projectActions'
@@ -43,16 +44,16 @@ function SuspensionForm({ project, busy, onSave, onCancel, today }) {
     setError(invalid)
     if (!invalid && window.confirm('중단일 이후에 시작하는 투입은 삭제되고, 중단일을 넘는 투입은 종료일이 단축됩니다. 진행하시겠습니까?')) onSave(suspendDate)
   }
-  return <section className="panel form-panel"><h2>{suspended ? '프로젝트 중단 관리' : '프로젝트 중단'}</h2>
-    <p className="help-text">중단 처리로 삭제되거나 단축된 투입은 중단일 변경·중단 취소 시 자동 복원되지 않습니다.</p>
+  return <section className="panel side-panel"><h2>{suspended ? '중단 관리' : '프로젝트 중단'}</h2>
     {error && <p className="form-message error" role="alert">{error}</p>}
-    {project.hasEvaluation ? <p>평가가 등록되어 중단일 변경과 중단 취소가 제한됩니다.</p> : <>
-      {editableDate ? <form onSubmit={submit}><fieldset disabled={busy}>
+    {project.hasEvaluation ? <p className="side-text">평가가 등록되어 중단일 변경과 중단 취소가 제한됩니다.</p> : <>
+      {editableDate ? <form className="inline-form" onSubmit={submit}><fieldset disabled={busy}>
         <label className="field">중단일<input name="suspendDate" type="date" defaultValue={initialDate} min={today > project.startDate ? today : project.startDate} max={project.endDate} required /></label>
         <button className="button danger">{suspended ? '중단일 변경' : '중단 처리'}</button>
-      </fieldset></form> : <p>프로젝트 종료일이 지나 중단일을 새로 지정할 수 없습니다.</p>}
-      {suspended && <div className="form-actions"><button className="button ghost" disabled={busy} onClick={() => { if (window.confirm('프로젝트 중단을 취소하시겠습니까? 이전에 삭제되거나 단축된 투입은 자동 복원되지 않습니다.')) onCancel() }}>중단 취소</button></div>}
+      </fieldset></form> : <p className="side-text">프로젝트 종료일이 지나 중단일을 새로 지정할 수 없습니다.</p>}
+      {suspended && <button className="button ghost full" disabled={busy} onClick={() => { if (window.confirm('프로젝트 중단을 취소하시겠습니까? 이전에 삭제되거나 단축된 투입은 자동 복원되지 않습니다.')) onCancel() }}>중단 취소</button>}
     </>}
+    <p className="help-text side-note">중단일 이후 시작하는 투입은 삭제되고, 중단일을 넘는 투입은 종료일이 단축됩니다. 중단일 변경·취소 시 자동 복원되지 않습니다.</p>
   </section>
 }
 
@@ -81,18 +82,28 @@ export default function ProjectDetailPage() {
     catch (failure) { setError(failure.message) } finally { setBusy(false) }
   }
   const p = project.data
-  return <section className="content-page"><div className="breadcrumb"><Link to="/projects">프로젝트 목록</Link> / 상세</div>
+  const suspendable = p && (p.suspendDate || (p.startDate <= today && today <= p.endDate))
+  return <section className="content-page">
     {error && <p className="form-message error" role="alert">{error}</p>}
     {notice && <p className="form-message success" role="status">{notice}</p>}
     <RemoteState resource={project}>{p && <>
-      <div className="page-header"><div><p className="eyebrow">{p.projectId}</p><h1>{p.projectName}</h1></div><div className="header-actions"><span className={`status-chip ${p.status}`}>{STATUSES[p.status]}</span><button className="button ghost" disabled={busy} onClick={() => setEditing(!editing)}>프로젝트 수정</button><Link className="button primary" to={`/projects/${p.projectId}/assignments`}>인력 배정 관리</Link>{p.startDate > today && <button className="button danger" onClick={cancelProject} disabled={busy}>프로젝트 취소</button>}</div></div>
-      <section className="panel detail-card"><dl className="detail-list"><div><dt>고객사</dt><dd>{p.customerName}</dd></div><div><dt>기간</dt><dd>{p.startDate} ~ {p.endDate}</dd></div><div><dt>중단일</dt><dd>{p.suspendDate || '없음'}</dd></div><div><dt>실제 종료일</dt><dd>{p.actualEndDate}</dd></div><div><dt>평가 등록 여부</dt><dd>{p.hasEvaluation ? '등록됨 · 일자 및 중단 변경 제한' : '미등록'}</dd></div></dl></section>
-      <div className="form-actions"><Link className="button ghost" to={`/evaluations/new?projectId=${encodeURIComponent(p.projectId)}`}>평가 등록</Link><Link className="button ghost" to={`/evaluations/results?projectId=${encodeURIComponent(p.projectId)}`}>평가 결과</Link></div>
+      <PageHeader breadcrumb={<><Link to="/projects">프로젝트 관리</Link><span>/</span><span>{p.projectId}</span></>} eyebrow={p.projectId} title={p.projectName}
+        description={`${p.customerName} · ${p.startDate} ~ ${p.endDate}`}
+        actions={<><span className={`status-chip ${p.status}`}>{STATUSES[p.status]}</span><button className="button ghost" disabled={busy} onClick={() => setEditing(!editing)}>{editing ? '수정 닫기' : '프로젝트 수정'}</button>{p.startDate > today && <button className="button danger" onClick={cancelProject} disabled={busy}>등록 취소</button>}<Link className="button primary" to={`/projects/${p.projectId}/assignments`}>인력 배정 관리</Link></>} />
+      <section className="panel fact-strip">{[['고객사', p.customerName], ['계획 기간', `${p.startDate} ~ ${p.endDate}`], ['중단일', p.suspendDate || '없음'], ['실제 종료일', p.actualEndDate], ['현재 투입 인원', assignments.data ? `${assignments.data.currentHeadcount}명` : '—']].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</section>
       {editing && <ProjectEditForm project={p} busy={busy} onClose={() => setEditing(false)} onSave={(body) => change('', 'PUT', body, '프로젝트를 수정했습니다.')} />}
-      {(p.suspendDate || (p.startDate <= today && today <= p.endDate)) && <SuspensionForm key={`${p.projectId}:${p.suspendDate || ''}`} project={p} today={today} busy={busy}
-        onSave={(suspendDate) => change('/suspension', p.suspendDate ? 'PATCH' : 'POST', { suspendDate }, '중단 정보를 저장했습니다. 투입 이력을 확인해 주세요.')}
-        onCancel={() => change('/suspension', 'DELETE', null, '중단을 취소했습니다. 필요한 투입은 직접 복원해 주세요.')} />}
-      <RemoteState resource={assignments}>{assignments.data && <AssignmentsTable data={assignments.data} />}</RemoteState>
+      <div className="dash-grid">
+        <RemoteState resource={assignments}>{assignments.data && <AssignmentsTable data={assignments.data} />}</RemoteState>
+        <aside className="dash-side">
+          <section className="panel side-panel"><h2>프로젝트 평가 <small>{p.hasEvaluation ? '등록됨' : '미등록'}</small></h2>
+            <p className="side-text">{p.hasEvaluation ? '평가가 등록되어 프로젝트 기간과 중단일은 변경할 수 없습니다.' : '실제 종료일 다음 날부터 참여자가 동료·PM·고객평가를 등록할 수 있습니다.'}</p>
+            <div className="button-row"><Link className="button ghost compact" to={`/evaluations/new?projectId=${encodeURIComponent(p.projectId)}`}>평가 등록</Link><Link className="button ghost compact" to={`/evaluations/results?projectId=${encodeURIComponent(p.projectId)}`}>평가 결과</Link></div>
+          </section>
+          {suspendable && <SuspensionForm key={`${p.projectId}:${p.suspendDate || ''}`} project={p} today={today} busy={busy}
+            onSave={(suspendDate) => change('/suspension', p.suspendDate ? 'PATCH' : 'POST', { suspendDate }, '중단 정보를 저장했습니다. 투입 이력을 확인해 주세요.')}
+            onCancel={() => change('/suspension', 'DELETE', null, '중단을 취소했습니다. 필요한 투입은 직접 복원해 주세요.')} />}
+        </aside>
+      </div>
     </>}</RemoteState>
   </section>
 }

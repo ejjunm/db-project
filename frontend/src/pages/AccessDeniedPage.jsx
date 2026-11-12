@@ -4,7 +4,7 @@ export default function AccessDeniedPage({ user }) {
   return (
     <section className="access-denied panel">
       <span className="denied-code">403</span>
-      <p className="eyebrow">접근 권한 안내</p>
+      <p className="eyebrow">ACCESS DENIED</p>
       <h1>접근 권한이 없습니다.</h1>
       <p><strong>{user.authLevel}</strong> 계정에는 이 화면의 사용 권한이 없습니다.<br />필요한 경우 권한 관리자에게 접근 권한을 요청해 주세요.</p>
       <div className="access-actions">

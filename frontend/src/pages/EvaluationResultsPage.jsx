@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router'
 import useResource from '../hooks/useResource'
 import RemoteState from '../components/RemoteState'
+import PageHeader from '../components/PageHeader'
 import EvaluationTable from '../components/EvaluationTable'
 import { query } from '../services/api'
 import { EVALUATION_TYPES } from '../services/domain'
@@ -19,9 +20,7 @@ export default function EvaluationResultsPage({ user }) {
     setParams(Object.fromEntries(Object.entries(values).filter(([, value]) => value !== '')))
   }
   return <section className="content-page">
-    <div className="page-header"><div><p className="eyebrow">EVALUATIONS</p><h1>평가 결과</h1><p>직원 또는 프로젝트별 평가 내역과 유형별 평균을 확인합니다.</p></div>
-      <Link className="button ghost" to={`/evaluations/new${query({ projectId: filters.projectId })}`}>평가 등록</Link>
-    </div>
+    <PageHeader eyebrow="EVALUATION REPORT" title="평가 결과" description="직원 또는 프로젝트별 평가 내역과 유형별 평균을 확인합니다. 인사고과의 근거 자료로 활용됩니다." actions={<Link className="button ghost" to={`/evaluations/new${query({ projectId: filters.projectId })}`}>평가 작성</Link>} />
     <RemoteState resource={employees}><RemoteState resource={projects}>
       <form className="panel filter-panel" onSubmit={search} key={params.toString()}>
         <label>직원<select name="employeeId" defaultValue={filters.employeeId}><option value="">전체 직원</option>{employees.data?.map((employee) => <option key={employee.employeeId} value={employee.employeeId} disabled={employee.employeeId === user.employeeId}>{employee.employeeName} · {employee.employeeId}{employee.employeeId === user.employeeId ? ' (본인 결과 제외)' : ''}</option>)}</select></label>

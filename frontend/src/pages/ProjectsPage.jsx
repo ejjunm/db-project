@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import useResource from '../hooks/useResource'
 import RemoteState from '../components/RemoteState'
+import PageHeader from '../components/PageHeader'
+import Icon from '../components/Icon'
 import { query } from '../services/api'
 import { STATUSES } from '../services/domain'
 
@@ -11,7 +13,7 @@ export default function ProjectsPage() {
   const customers = useResource('/customers')
   function search(event) { event.preventDefault(); setFilters(Object.fromEntries(new FormData(event.currentTarget))) }
   return <section className="content-page">
-    <div className="page-header"><div><p className="eyebrow">PROJECTS</p><h1>프로젝트 목록</h1></div><Link className="button primary" to="/projects/new">새 프로젝트 등록</Link></div>
+    <PageHeader eyebrow="PROJECTS" title="프로젝트 관리" description="상태는 착수일·종료일·중단일로 자동 계산됩니다. 상태 카드를 누르면 해당 상태만 조회합니다." actions={<Link className="button primary" to="/projects/new"><Icon name="plus" />새 프로젝트 등록</Link>} />
     <div className="summary-grid four">{Object.entries(STATUSES).map(([code, label]) => <button className={`summary-card ${filters.status === code ? 'selected' : ''}`} key={code} onClick={() => setFilters({ ...filters, status: code })}><span>{label}</span><strong>{projects.data?.statusCounts?.[code] ?? '—'}</strong></button>)}</div>
     <RemoteState resource={customers}><form className="panel filter-panel" onSubmit={search} key={JSON.stringify(filters)}>
       <label>프로젝트 상태<select name="status" defaultValue={filters.status || ''}><option value="">전체</option>{Object.entries(STATUSES).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
@@ -20,7 +22,7 @@ export default function ProjectsPage() {
     </form></RemoteState>
     <RemoteState resource={projects}><div className="panel table-panel"><div className="panel-heading"><h2>조회 결과 · {projects.data?.projects.length ?? 0}건</h2></div><div className="table-scroll"><table>
       <thead><tr><th>프로젝트 번호</th><th>프로젝트명</th><th>고객사</th><th>기간 / 중단일</th><th>상태</th><th>상세</th></tr></thead>
-      <tbody>{projects.data?.projects.map((project) => <tr key={project.projectId}><td>{project.projectId}</td><td>{project.projectName}</td><td>{project.customerName}</td><td>{project.startDate} ~ {project.endDate}{project.suspendDate && <div>중단일: {project.suspendDate}</div>}</td><td><span className={`status-chip ${project.status}`}>{STATUSES[project.status] || project.status}</span></td><td><Link to={`/projects/${project.projectId}`}>상세 보기 →</Link></td></tr>)}
+      <tbody>{projects.data?.projects.map((project) => <tr key={project.projectId}><td>{project.projectId}</td><td><Link className="row-title" to={`/projects/${project.projectId}`}>{project.projectName}</Link></td><td>{project.customerName}</td><td>{project.startDate} ~ {project.endDate}{project.suspendDate && <div>중단일: {project.suspendDate}</div>}</td><td><span className={`status-chip ${project.status}`}>{STATUSES[project.status] || project.status}</span></td><td><Link to={`/projects/${project.projectId}`}>상세 보기 →</Link></td></tr>)}
         {projects.data?.projects.length === 0 && <tr><td colSpan={6} className="empty-cell">조건에 맞는 프로젝트가 없습니다.</td></tr>}</tbody>
     </table></div></div></RemoteState>
   </section>

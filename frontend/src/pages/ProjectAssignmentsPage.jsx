@@ -4,6 +4,7 @@ import useResource from '../hooks/useResource'
 import RemoteState from '../components/RemoteState'
 import AssignmentsTable from '../components/AssignmentsTable'
 import AssignmentPeriodEditor from '../components/AssignmentPeriodEditor'
+import PageHeader from '../components/PageHeader'
 import { api } from '../services/api'
 import { assignmentError, ROLES } from '../services/domain'
 
@@ -48,19 +49,22 @@ export default function ProjectAssignmentsPage() {
     } catch (failure) { setError(failure.message) } finally { setBusy(false) }
   }
   const p = project.data
-  return <section className="content-page"><div className="breadcrumb"><Link to={`/projects/${projectId}`}>프로젝트 상세</Link> / 인력 배정</div><h1>인력 배정</h1>
+  return <section className="content-page">
     {error && <p className="form-message error" role="alert">{error}</p>}{notice && <p className="form-message success" role="status">{notice}</p>}
     <RemoteState resource={project}><RemoteState resource={assignments}>{p && assignments.data && <>
+      <PageHeader breadcrumb={<><Link to="/projects">프로젝트 관리</Link><span>/</span><Link to={`/projects/${p.projectId}`}>{p.projectId}</Link><span>/</span><span>인력 배정</span></>} eyebrow={`STAFFING · ${p.projectId}`} title={p.projectName}
+        description={`투입 가능 기간 ${p.startDate} ~ ${p.actualEndDate} · ${assignments.data.baseDate} 기준 투입 ${assignments.data.currentHeadcount}명`}
+        actions={<Link className="button ghost" to={`/projects/${p.projectId}`}>프로젝트 상세</Link>} />
       {editing && <AssignmentPeriodEditor key={editing.assignmentId} assignment={editing} project={p} data={assignments.data} busy={busy} onSave={savePeriod} onClose={() => setEditing(null)} />}
       <div className="assignment-layout"><RemoteState resource={employees}>
-      <form className="panel form-panel" onSubmit={submit}><h2>{p.projectName}</h2><p>투입 가능 기간: {p.startDate} ~ {p.actualEndDate}</p>
+      <form className="panel form-panel" onSubmit={submit}><h2>인력 배정 등록</h2><p className="help-text">재직 중인 개발 직군 직원만 배정할 수 있습니다. 한 프로젝트의 PM은 한 명이며, 같은 직원·직무의 기간은 겹칠 수 없습니다.</p>
         <fieldset disabled={busy || !employees.data?.length}>
           <label className="field">직원<select name="employeeId" value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} required><option value="">직원을 선택해 주세요</option>{employees.data?.map((item) => <option key={item.employeeId} value={item.employeeId}>{item.employeeName} · {item.employeeId} · {item.techGrade || '등급 미정'}</option>)}</select></label>
           <label className="field">직무<select name="role" defaultValue="" required><option value="" disabled>직무 선택</option>{ROLES.map((role) => <option key={role}>{role}</option>)}</select></label>
-          <label className="field">투입 시작일<input name="assignStartDate" type="date" required min={employee?.hireDate > p.startDate ? employee.hireDate : p.startDate} max={p.actualEndDate} /></label>
-          <label className="field">투입 종료일<input name="assignEndDate" type="date" required min={p.startDate} max={p.actualEndDate} /></label>
-          <button className="button primary">{busy ? '처리 중…' : '인력 배정 등록'}</button>
-        </fieldset>{employees.data?.length === 0 && <p>배정 가능한 재직 개발자가 없습니다.</p>}
+          <div className="form-grid"><label className="field">투입 시작일<input name="assignStartDate" type="date" required min={employee?.hireDate > p.startDate ? employee.hireDate : p.startDate} max={p.actualEndDate} /></label>
+          <label className="field">투입 종료일<input name="assignEndDate" type="date" required min={p.startDate} max={p.actualEndDate} /></label></div>
+          <div className="form-actions"><button className="button primary">{busy ? '처리 중…' : '배정 등록'}</button></div>
+        </fieldset>{employees.data?.length === 0 && <p className="help-text">배정 가능한 재직 개발자가 없습니다.</p>}
       </form></RemoteState><AssignmentsTable data={assignments.data} onCancel={cancel} onEdit={(item) => { setError(''); setNotice(''); setEditing(item) }} busy={busy} />
     </div></>}</RemoteState></RemoteState>
   </section>

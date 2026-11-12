@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import useResource from '../hooks/useResource'
 import RemoteState from '../components/RemoteState'
+import PageHeader from '../components/PageHeader'
 import { query } from '../services/api'
 import { EVALUATION_TYPES } from '../services/domain'
 import { periodError } from '../services/reporting'
@@ -21,8 +22,7 @@ export default function IncentivePage({ user }) {
     if (!failure) setParams(values.from ? values : {})
   }
   return <section className="content-page">
-    <div className="page-header"><div><p className="eyebrow">INCENTIVE</p><h1>인센티브 기초자료</h1></div></div>
-    <p className="help-text">직원별 투입 이력, 총 경력과 평가 평균을 확인합니다. 지급액은 계산하지 않습니다.</p>
+    <PageHeader eyebrow="INCENTIVE" title="인센티브 기초자료" description="직원별 투입 이력, 총 경력과 평가 평균을 확인합니다. 지급액은 계산하지 않습니다." />
     {(error || invalid) && <p className="form-message error" role="alert">{error || invalid}</p>}
     <form className="panel filter-panel" onSubmit={submit} key={`${from}:${to}`}>
       <label>조회 시작일<input name="from" type="date" defaultValue={from} /></label>

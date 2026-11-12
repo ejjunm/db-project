@@ -120,7 +120,7 @@ function EmployeeDashboard({ user, today }) {
           <aside className="dash-side">
             <section className="panel side-panel"><h2>보유 기술</h2>
               <RemoteState resource={profile}>{me.skills?.length ? <ul className="skill-list">{me.skills.map((skill) => <li key={skill.skillId}>{skill.skillName}</li>)}</ul> : <p className="empty-line">등록된 기술이 없습니다.</p>}</RemoteState>
-              <Link className="side-link" to="/me">기술·경력 관리 <Icon name="arrow" /></Link>
+              <Link className="side-link" to="/me?tab=skills">기술·경력 관리 <Icon name="arrow" /></Link>
             </section>
             <section className="panel side-panel"><h2>평가 안내</h2>
               <p className="side-text">프로젝트 실제 종료일 다음 날부터 평가를 등록할 수 있습니다. 팀원은 동료평가, PM은 PM평가와 고객평가 입력을 담당합니다.</p>

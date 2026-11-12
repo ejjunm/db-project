@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router'
 import useResource from '../hooks/useResource'
 import RemoteState from '../components/RemoteState'
 import HistoryTable from '../components/HistoryTable'
+import PageHeader from '../components/PageHeader'
 import { query } from '../services/api'
 import { todaySeoul } from '../services/domain'
 import { historyDateError } from '../services/reporting'
@@ -30,10 +31,10 @@ export default function HistoryManagementPage() {
   function changeMode(next) { setError(''); setParams(next === 'date' ? { mode: next, date: todaySeoul() } : {}) }
 
   return <section className="content-page">
-    <div className="page-header"><div><p className="eyebrow">HISTORY</p><h1>직원 투입 이력</h1></div></div>
-    <div className="tab-actions" aria-label="이력 조회 방식">
-      <button className={`button ${mode === 'employee' ? 'primary' : 'ghost'}`} aria-pressed={mode === 'employee'} onClick={() => changeMode('employee')}>직원별 조회</button>
-      <button className={`button ${mode === 'date' ? 'primary' : 'ghost'}`} aria-pressed={mode === 'date'} onClick={() => changeMode('date')}>특정 날짜 조회</button>
+    <PageHeader eyebrow="ASSIGNMENT HISTORY" title="투입 이력 조회" description="직원별 전체 투입 이력이나, 특정 날짜에 누가 어느 프로젝트에 어떤 직무로 투입돼 있었는지 조회합니다." />
+    <div className="tabs" role="tablist" aria-label="이력 조회 방식">
+      <button type="button" role="tab" aria-selected={mode === 'employee'} className={mode === 'employee' ? 'active' : ''} onClick={() => changeMode('employee')}>직원별 조회</button>
+      <button type="button" role="tab" aria-selected={mode === 'date'} className={mode === 'date' ? 'active' : ''} onClick={() => changeMode('date')}>특정 날짜 조회</button>
     </div>
     {(error || invalid) && <p className="form-message error" role="alert">{error || invalid}</p>}
     {mode === 'employee' ? <RemoteState resource={employees}>

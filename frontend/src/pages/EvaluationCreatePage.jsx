@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import useResource from '../hooks/useResource'
 import RemoteState from '../components/RemoteState'
+import PageHeader from '../components/PageHeader'
 import { api } from '../services/api'
 import { EVALUATION_TYPES } from '../services/domain'
 import { evaluationError, evaluationPayload, evaluationTypesFor } from '../services/evaluations'
@@ -41,7 +42,7 @@ function EvaluationForm({ projectId, members, user }) {
 
   if (types.length === 0) return <p className="form-message" role="status">이 프로젝트의 참여자만 평가를 등록할 수 있습니다. 경영진 권한만으로는 등록할 수 없습니다.</p>
   return <form className="panel form-panel" onSubmit={submit}>
-    <h2>{projectId} 평가 등록</h2>
+    <h2>2. {projectId} 평가 입력</h2>
     <p className="help-text">프로젝트 실제 종료일 다음 날부터 등록할 수 있습니다. 평가자와 대상자는 재직 중이어야 하며, 이미 등록한 같은 유형·평가자·대상의 평가는 중복 등록할 수 없습니다.</p>
     {error && <p className="form-message error" role="alert">{error}</p>}
     {notice && <div className="form-message success" role="status">{notice} <Link to="/evaluations/me">내 평가 보기 →</Link></div>}
@@ -90,13 +91,13 @@ export default function EvaluationCreatePage({ user }) {
     setParams(value ? { projectId: value } : {})
   }
   return <section className="content-page narrow-page">
-    <div className="page-header"><div><p className="eyebrow">EVALUATIONS</p><h1>평가 등록</h1><p>참여한 프로젝트의 구성원에게 평가를 남깁니다.</p></div><Link className="button ghost" to="/evaluations/me">내가 작성·입력한 평가</Link></div>
+    <PageHeader eyebrow="EVALUATION" title="평가 작성" description="참여한 프로젝트의 구성원을 업무 수행과 의사소통 두 항목으로 평가합니다." actions={<Link className="button ghost" to="/evaluations/me">내가 작성한 평가</Link>} />
     <form className="panel form-panel" onSubmit={selectProject} key={`selector:${projectId}`}>
-      <label className="field">프로젝트 번호<input name="projectId" list="evaluation-project-options" defaultValue={projectId} pattern="P[0-9]{7}" maxLength={8} placeholder="P2026001" required /></label>
+      <h2>1. 프로젝트 선택</h2><label className="field">프로젝트 번호<input name="projectId" list="evaluation-project-options" defaultValue={projectId} pattern="P[0-9]{7}" maxLength={8} placeholder="P2026001" required /></label>
       <datalist id="evaluation-project-options">{projects.map((project) => <option key={project.projectId} value={project.projectId}>{project.projectName}</option>)}</datalist>
       <p className="help-text">내 참여 이력의 프로젝트를 선택하거나 프로젝트 번호를 입력해 주세요.</p>
       <RemoteState resource={history}>{history.data?.length === 0 && <p className="help-text">조회된 투입 이력이 없습니다. 프로젝트 번호를 알고 있다면 직접 입력할 수 있습니다.</p>}</RemoteState>
-      <button className="button primary">참여자 조회</button>
+      <div className="form-actions"><button className="button primary">참여자 조회</button></div>
     </form>
     {projectId && !validProject && <p className="form-message error" role="alert">프로젝트 번호는 P와 숫자 7자리로 입력해 주세요.</p>}
     {validProject && <ProjectEvaluation key={`evaluation:${projectId}`} projectId={projectId} user={user} />}
