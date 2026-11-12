@@ -1,0 +1,42 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { evaluationError, evaluationPayload, evaluationResultError, evaluationTypesFor } from '../src/services/evaluations.js'
+
+const pm = '20240001', peer = '20240002'
+const members = [{ employeeId: pm, roles: ['PM', '테스터'] }, { employeeId: peer, roles: ['프로그래머'] }]
+const values = { evaluationType: 'PM', evaluateeEmployeeId: peer, workScore: '4', commScore: '5', workComment: ' 평가 ', commComment: '' }
+
+test('evaluation type follows project participation and PM role, not global manager privileges', () => {
+  assert.deepEqual(evaluationTypesFor(members, pm), ['PM', '고객'])
+  assert.deepEqual(evaluationTypesFor(members, peer), ['동료'])
+  assert.deepEqual(evaluationTypesFor(members, '20249999'), [])
+  assert.ok(evaluationError(evaluationPayload({ ...values, evaluationType: '동료' }), members, pm))
+})
+
+test('evaluation request sends integer scores and excludes client identity/date and irrelevant contact', () => {
+  const body = evaluationPayload({ ...values, evaluatorContactId: '10', evaluatorEmployeeId: '20249999', evaluationDate: '2020-01-01' })
+  assert.deepEqual(body, { evaluationType: 'PM', evaluateeEmployeeId: peer, workScore: 4, commScore: 5, workComment: '평가', commComment: null })
+  assert.equal(evaluationError(body, members, pm), '')
+  assert.equal(evaluationPayload({ ...values, evaluationType: '고객', evaluatorContactId: '10' }).evaluatorContactId, 10)
+})
+
+test('PM customer entry may target self while employee self evaluation and missing contact are blocked', () => {
+  assert.match(evaluationError(evaluationPayload({ ...values, evaluateeEmployeeId: pm }), members, pm), /자기 자신/)
+  assert.equal(evaluationError(evaluationPayload({ ...values, evaluationType: '고객', evaluateeEmployeeId: pm, evaluatorContactId: '1' }), members, pm), '')
+  assert.ok(evaluationError(evaluationPayload({ ...values, evaluationType: '고객', evaluatorContactId: '' }), members, pm))
+  assert.ok(evaluationError(evaluationPayload({ ...values, evaluateeEmployeeId: '20249999' }), members, pm))
+})
+
+test('evaluation score and comment boundaries match registration contract', () => {
+  for (const score of ['', '0', '6', '1.5', 'NaN']) assert.ok(evaluationError(evaluationPayload({ ...values, workScore: score }), members, pm))
+  assert.equal(evaluationError(evaluationPayload({ ...values, workComment: '가'.repeat(1000) }), members, pm), '')
+  assert.ok(evaluationError(evaluationPayload({ ...values, workComment: '가'.repeat(1001) }), members, pm))
+})
+
+test('manager results require at least one valid scope and allow intersecting employee/project filters', () => {
+  assert.ok(evaluationResultError({}))
+  assert.equal(evaluationResultError({ employeeId: peer }), '')
+  assert.equal(evaluationResultError({ employeeId: peer, projectId: 'P2026001', type: '고객' }), '')
+  assert.ok(evaluationResultError({ projectId: 'invalid' }))
+  assert.ok(evaluationResultError({ projectId: 'P2026001', type: 'customer' }))
+})
