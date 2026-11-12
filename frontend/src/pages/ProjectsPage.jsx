@@ -20,7 +20,7 @@ export default function ProjectsPage() {
     </form></RemoteState>
     <RemoteState resource={projects}><div className="panel table-panel"><div className="panel-heading"><h2>조회 결과 · {projects.data?.projects.length ?? 0}건</h2></div><div className="table-scroll"><table>
       <thead><tr><th>프로젝트 번호</th><th>프로젝트명</th><th>고객사</th><th>기간 / 중단일</th><th>상태</th><th>상세</th></tr></thead>
-      <tbody>{projects.data?.projects.map((project) => <tr key={project.projectId}><td>{project.projectId}</td><td>{project.projectName}</td><td>{project.customerName}</td><td>{project.startDate} ~ {project.endDate}{project.suspendDate && <div>중단일: {project.suspendDate}</div>}</td><td><span className="status-chip">{STATUSES[project.status] || project.status}</span></td><td><Link to={`/projects/${project.projectId}`}>상세 보기 →</Link></td></tr>)}
+      <tbody>{projects.data?.projects.map((project) => <tr key={project.projectId}><td>{project.projectId}</td><td>{project.projectName}</td><td>{project.customerName}</td><td>{project.startDate} ~ {project.endDate}{project.suspendDate && <div>중단일: {project.suspendDate}</div>}</td><td><span className={`status-chip ${project.status}`}>{STATUSES[project.status] || project.status}</span></td><td><Link to={`/projects/${project.projectId}`}>상세 보기 →</Link></td></tr>)}
         {projects.data?.projects.length === 0 && <tr><td colSpan={6} className="empty-cell">조건에 맞는 프로젝트가 없습니다.</td></tr>}</tbody>
     </table></div></div></RemoteState>
   </section>
