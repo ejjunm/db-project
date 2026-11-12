@@ -16,4 +16,5 @@ public interface CareerMapper {
     int insert(NewCareer career);
     int update(@Param("careerId") long careerId, @Param("employeeId") String employeeId,
                @Param("req") CareerRequest req);
+    int delete(@Param("careerId") long careerId, @Param("employeeId") String employeeId);
 }

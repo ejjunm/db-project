@@ -25,10 +25,20 @@ export function PersonalCareers({ resource, hireDate, onChanged }) {
       setEditing(null); setFormVersion((version) => version + 1); resource.reload(); onChanged()
     } catch (failure) { setError(failure.message) } finally { setBusy(false) }
   }
+  async function remove(career) {
+    if (busy || !window.confirm(`${career.companyName} 경력을 삭제하시겠습니까?`)) return
+    setBusy(true); setNotice(''); setError('')
+    try {
+      await api(`/me/careers/${career.careerId}`, { method: 'DELETE' })
+      setNotice('경력을 삭제했습니다.')
+      if (editing?.careerId === career.careerId) setEditing(null)
+      setFormVersion((version) => version + 1); resource.reload(); onChanged()
+    } catch (failure) { setError(failure.message) } finally { setBusy(false) }
+  }
   return <section className="panel form-panel"><h2>입사 전 경력{resource.data && ` · ${resource.data.priorCareer}`}</h2>
     {error && <p className="form-message error" role="alert">{error}</p>}{notice && <p className="form-message success" role="status">{notice}</p>}
     <RemoteState resource={resource}>{resource.data && <>
-      {resource.data.careers.map((career) => <article className="record-card" key={career.careerId}><h3>{career.companyName}</h3><p>{career.startDate} ~ {career.endDate} · {career.roleDescription || '직무 미입력'}</p><p className="wrap-cell">{career.workDescription}</p><button type="button" className="button ghost compact" disabled={busy} onClick={() => { setEditing(career); setError(''); setNotice('') }}>경력 수정</button></article>)}
+      {resource.data.careers.map((career) => <article className="record-card" key={career.careerId}><h3>{career.companyName}</h3><p>{career.startDate} ~ {career.endDate} · {career.roleDescription || '직무 미입력'}</p><p className="wrap-cell">{career.workDescription}</p><button type="button" className="button ghost compact" disabled={busy} onClick={() => { setEditing(career); setError(''); setNotice('') }}>경력 수정</button> <button type="button" className="delete-button" disabled={busy} onClick={() => remove(career)} aria-label={`${career.companyName} 경력 삭제`}>삭제</button></article>)}
       {!resource.data.careers.length && <p>등록된 경력이 없습니다.</p>}
     </>}</RemoteState>
     <form key={`${editing?.careerId || 'new'}:${formVersion}`} onSubmit={save}>

@@ -9,7 +9,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
-/** A-08·09·10 서비스 로직 */
+/** A-08·09·10·19 서비스 로직 */
 class CareerServiceTest {
     private final FakeEmployeeMapper employees = new FakeEmployeeMapper();
     private final FakeCareerMapper careers = new FakeCareerMapper();
@@ -56,5 +56,13 @@ class CareerServiceTest {
     @Test void updateOthersCareerIs403AndMissingIs404() {
         expect("ACCESS_DENIED", HttpStatus.FORBIDDEN, () -> service.update("20260005", others, req("2019-01-01", "2019-06-30")));
         expect("NOT_FOUND", HttpStatus.NOT_FOUND, () -> service.update("20260005", 999L, req("2019-01-01", "2019-06-30")));
+    }
+
+    @Test void deleteOwnCareerOnly() {
+        expect("ACCESS_DENIED", HttpStatus.FORBIDDEN, () -> service.delete("20260005", others));
+        expect("NOT_FOUND", HttpStatus.NOT_FOUND, () -> service.delete("20260005", 999L));
+        assertTrue(careers.items.containsKey(others));
+        service.delete("20260005", existing);
+        assertTrue(service.list("20260005").careers().isEmpty());
     }
 }

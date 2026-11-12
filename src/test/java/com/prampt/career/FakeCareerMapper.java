@@ -35,4 +35,10 @@ public class FakeCareerMapper implements CareerMapper {
             req.roleDescription(), req.workDescription()));
         return 1;
     }
+    @Override public int delete(long careerId, String employeeId) {
+        if (!employeeId.equals(owners.get(careerId))) return 0;
+        owners.remove(careerId);
+        items.remove(careerId);
+        return 1;
+    }
 }

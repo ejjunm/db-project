@@ -42,4 +42,11 @@
     WHERE CareerID   = #{careerId}
     AND EmployeeID = #{employeeId}
   </update>
+
+  <!-- A-19. 본인 경력만 (소유자 확인 후에도 조건에 EmployeeID를 둠) -->
+  <delete id="delete">
+    DELETE FROM Career
+    WHERE CareerID   = #{careerId}
+    AND EmployeeID = #{employeeId}
+  </delete>
 </mapper>

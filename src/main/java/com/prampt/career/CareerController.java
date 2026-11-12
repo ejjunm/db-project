@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-/** 내 입사 전 경력 (A-08 ~ A-10) */
+/** 내 입사 전 경력 (A-08 ~ A-10, A-19) */
 @Tag(name = "A · 내 정보")
 @Profile("oracle")
 @RestController
@@ -41,6 +41,13 @@ public class CareerController {
     public ResponseEntity<Void> update(@LoginUser SessionUser user, @PathVariable long careerId,
                                        @Valid @RequestBody CareerRequest req) {
         careerService.update(user.employeeId(), careerId, req);
+        return ApiResponses.noContent();
+    }
+
+    @Operation(summary = "A-19 경력 삭제", description = "잘못 등록한 경력 삭제. 본인 경력이 아니면 403, 없으면 404")
+    @DeleteMapping("/{careerId}")
+    public ResponseEntity<Void> delete(@LoginUser SessionUser user, @PathVariable long careerId) {
+        careerService.delete(user.employeeId(), careerId);
         return ApiResponses.noContent();
     }
 }
