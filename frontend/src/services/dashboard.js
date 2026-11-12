@@ -57,6 +57,14 @@ export function idleDevelopers(developers, rows) {
   return developers.filter((employee) => !busy.has(employee.employeeId))
 }
 
+// Staffing state shown next to an employee when assigning: today's projects, or waiting / not yet hired.
+export function staffingLabel(employee, rows, projectId, today) {
+  if (employee.hireDate && employee.hireDate > today) return '입사 예정'
+  const projects = [...new Set(rows.filter((row) => row.employeeId === employee.employeeId).map((row) => row.projectId))]
+  if (!projects.length) return '대기'
+  return `투입 중: ${projects.map((id) => (id === projectId ? '이 프로젝트' : id)).join(', ')}`
+}
+
 export function endingSoon(rows, today, days = 30) {
   const limit = addDays(today, days)
   return rows

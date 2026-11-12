@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { activeDevelopers, addDays, endingSoon, headcount, idleDevelopers, periodProgress, projectStaffing, roleCounts, splitHistory } from '../src/services/dashboard.js'
+import { activeDevelopers, addDays, endingSoon, headcount, idleDevelopers, periodProgress, projectStaffing, roleCounts, splitHistory, staffingLabel } from '../src/services/dashboard.js'
 
 const row = (assignmentId, employeeId, employeeName, projectId, role, assignStartDate = '2026-01-01', assignEndDate = '2026-12-31') =>
   ({ assignmentId, employeeId, employeeName, projectId, projectName: projectId, role, assignStartDate, assignEndDate })
@@ -41,4 +41,12 @@ test('own history splits into current, upcoming and past', () => {
   const rows = [row(1, 'A', '가', 'P1', 'PM', '2026-01-01', '2026-11-12'), row(2, 'A', '가', 'P2', 'PL', '2026-12-01', '2027-01-01'), row(3, 'A', '가', 'P3', 'PL', '2025-01-01', '2025-02-01')]
   const split = splitHistory(rows, '2026-11-12')
   assert.deepEqual([split.current, split.upcoming, split.past].map((list) => list.map((item) => item.assignmentId)), [[1], [2], [3]])
+})
+
+test('assignment picker shows projects assigned today, waiting, or not yet hired', () => {
+  const rows = [row(1, 'A', '가', 'P1', 'PM'), row(2, 'A', '가', 'P2', 'PL'), row(3, 'A', '가', 'P2', '설계자'), row(4, 'B', '나', 'P3', '테스터')]
+  assert.equal(staffingLabel({ employeeId: 'A', hireDate: '2025-01-01' }, rows, 'P2', '2026-11-12'), '투입 중: P1, 이 프로젝트')
+  assert.equal(staffingLabel({ employeeId: 'B', hireDate: '2025-01-01' }, rows, 'P9', '2026-11-12'), '투입 중: P3')
+  assert.equal(staffingLabel({ employeeId: 'C', hireDate: '2025-01-01' }, rows, 'P9', '2026-11-12'), '대기')
+  assert.equal(staffingLabel({ employeeId: 'C', hireDate: '2026-12-01' }, rows, 'P9', '2026-11-12'), '입사 예정')
 })

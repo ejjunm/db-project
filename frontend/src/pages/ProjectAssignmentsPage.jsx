@@ -5,8 +5,9 @@ import RemoteState from '../components/RemoteState'
 import AssignmentsTable from '../components/AssignmentsTable'
 import AssignmentPeriodEditor from '../components/AssignmentPeriodEditor'
 import PageHeader from '../components/PageHeader'
-import { api } from '../services/api'
-import { assignmentError, ROLES } from '../services/domain'
+import { api, query } from '../services/api'
+import { staffingLabel } from '../services/dashboard'
+import { assignmentError, ROLES, todaySeoul } from '../services/domain'
 
 export default function ProjectAssignmentsPage() {
   const { projectId } = useParams()
@@ -14,6 +15,9 @@ export default function ProjectAssignmentsPage() {
   const project = useResource(path)
   const assignments = useResource(`${path}/assignments?current=false`)
   const employees = useResource('/employees?jobGroup=개발&status=재직')
+  const today = todaySeoul()
+  // Today's assignments label each employee in the picker; without them the picker still works.
+  const current = useResource(`/history/assignments${query({ date: today })}`)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -31,7 +35,7 @@ export default function ProjectAssignmentsPage() {
     setBusy(true)
     try {
       await api(`${path}/assignments`, { method: 'POST', body })
-      form.reset(); setEmployeeId(''); setEditing(null); assignments.reload(); setNotice('인력이 배정되었습니다.')
+      form.reset(); setEmployeeId(''); setEditing(null); assignments.reload(); current.reload(); setNotice('인력이 배정되었습니다.')
     } catch (failure) { setError(failure.message) } finally { setBusy(false) }
   }
   async function cancel(assignment) {
@@ -45,7 +49,7 @@ export default function ProjectAssignmentsPage() {
     setBusy(true); setError(''); setNotice('')
     try {
       await api(`/assignments/${editing.assignmentId}`, { method: 'PATCH', body })
-      setEditing(null); assignments.reload(); setNotice('투입 기간을 수정했습니다.')
+      setEditing(null); assignments.reload(); current.reload(); setNotice('투입 기간을 수정했습니다.')
     } catch (failure) { setError(failure.message) } finally { setBusy(false) }
   }
   const p = project.data
@@ -57,9 +61,9 @@ export default function ProjectAssignmentsPage() {
         actions={<Link className="button ghost" to={`/projects/${p.projectId}`}>프로젝트 상세</Link>} />
       {editing && <AssignmentPeriodEditor key={editing.assignmentId} assignment={editing} project={p} data={assignments.data} busy={busy} onSave={savePeriod} onClose={() => setEditing(null)} />}
       <div className="assignment-layout"><RemoteState resource={employees}>
-      <form className="panel form-panel" onSubmit={submit}><h2>인력 배정 등록</h2><p className="help-text">재직 중인 개발 직군 직원만 배정할 수 있습니다. 한 프로젝트의 PM은 한 명이며, 같은 직원·직무의 기간은 겹칠 수 없습니다.</p>
+      <form className="panel form-panel" onSubmit={submit}><h2>인력 배정 등록</h2><p className="help-text">재직 중인 개발 직군 직원만 배정할 수 있습니다. 한 프로젝트의 PM은 한 명이며, 같은 직원·직무의 기간은 겹칠 수 없습니다. 직원 목록에는 {today} 기준 투입 상태가 함께 표시됩니다.</p>
         <fieldset disabled={busy || !employees.data?.length}>
-          <label className="field">직원<select name="employeeId" value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} required><option value="">직원을 선택해 주세요</option>{employees.data?.map((item) => <option key={item.employeeId} value={item.employeeId}>{item.employeeName} · {item.employeeId} · {item.techGrade || '등급 미정'}</option>)}</select></label>
+          <label className="field">직원<select name="employeeId" value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} required><option value="">직원을 선택해 주세요</option>{employees.data?.map((item) => <option key={item.employeeId} value={item.employeeId}>{item.employeeName} · {item.employeeId} · {item.techGrade || '등급 미정'}{current.data ? ` · ${staffingLabel(item, current.data, projectId, today)}` : ''}</option>)}</select></label>
           <label className="field">직무<select name="role" defaultValue="" required><option value="" disabled>직무 선택</option>{ROLES.map((role) => <option key={role}>{role}</option>)}</select></label>
           <div className="form-grid"><label className="field">투입 시작일<input name="assignStartDate" type="date" required min={employee?.hireDate > p.startDate ? employee.hireDate : p.startDate} max={p.actualEndDate} /></label>
           <label className="field">투입 종료일<input name="assignEndDate" type="date" required min={p.startDate} max={p.actualEndDate} /></label></div>
