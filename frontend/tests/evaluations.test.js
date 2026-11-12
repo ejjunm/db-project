@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluatedTargets, evaluationError, evaluationPayload, evaluationResultError, evaluationTypesFor } from '../src/services/evaluations.js'
+import { canEvaluate, evaluatedTargets, evaluationError, evaluationOpenDate, evaluationPayload, evaluationProjects, evaluationResultError, evaluationTypesFor } from '../src/services/evaluations.js'
 
 const pm = '20240001', peer = '20240002'
 const members = [{ employeeId: pm, roles: ['PM', '테스터'] }, { employeeId: peer, roles: ['프로그래머'] }]
@@ -52,4 +52,19 @@ test('already evaluated targets are counted per project and type', () => {
   assert.equal(evaluatedTargets(written, 'P2026009', '고객').get(peer), 2)
   assert.equal(evaluatedTargets(written, 'P2026009', '동료').size, 0)
   assert.equal(evaluatedTargets([], 'P2026009', 'PM').size, 0)
+})
+
+test('only projects whose actual end date has passed are open for evaluation', () => {
+  assert.equal(canEvaluate('2026-11-11', '2026-11-12'), true)
+  assert.equal(canEvaluate('2026-11-12', '2026-11-12'), false)
+  assert.equal(canEvaluate(undefined, '2026-11-12'), false)
+  assert.equal(evaluationOpenDate('2026-12-31'), '2027-01-01')
+  const history = [
+    { projectId: 'P2026004', projectName: '진행', projectActualEndDate: '2027-03-31' },
+    { projectId: 'P2026009', projectName: '종료', projectActualEndDate: '2026-09-30' },
+    { projectId: 'P2026009', projectName: '종료', projectActualEndDate: '2026-09-30' },
+    { projectId: 'P2026003', projectName: '중단', projectActualEndDate: '2026-05-15' },
+  ]
+  assert.deepEqual(evaluationProjects(history, '2026-11-12').map((project) => [project.projectId, project.open]),
+    [['P2026009', true], ['P2026003', true], ['P2026004', false]])
 })

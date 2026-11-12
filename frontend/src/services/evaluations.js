@@ -1,3 +1,16 @@
+import { addDays } from './dashboard.js'
+
+// Evaluation opens the day after the project's actual end date (DAR-014).
+export const evaluationOpenDate = (actualEndDate) => addDays(actualEndDate, 1)
+export const canEvaluate = (actualEndDate, today) => Boolean(actualEndDate) && actualEndDate < today
+
+// My projects from history, evaluable ones first, then the most recently ended.
+export function evaluationProjects(history, today) {
+  const projects = new Map()
+  for (const row of history) projects.set(row.projectId, { projectId: row.projectId, projectName: row.projectName, actualEndDate: row.projectActualEndDate, open: canEvaluate(row.projectActualEndDate, today) })
+  return [...projects.values()].sort((a, b) => Number(b.open) - Number(a.open) || (b.actualEndDate || '').localeCompare(a.actualEndDate || ''))
+}
+
 export function evaluationTypesFor(members, employeeId) {
   const member = members.find((item) => item.employeeId === employeeId)
   if (!member) return []

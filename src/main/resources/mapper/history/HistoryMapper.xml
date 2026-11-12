@@ -4,7 +4,8 @@
   <sql id="rows">
     SELECT a.AssignmentID AS assignmentId, a.EmployeeID AS employeeId, e.EmployeeName AS employeeName,
            a.ProjectID AS projectId, p.ProjectName AS projectName, a.Role AS role,
-           a.AssignStartDate AS assignStartDate, a.AssignEndDate AS assignEndDate
+           a.AssignStartDate AS assignStartDate, a.AssignEndDate AS assignEndDate,
+           COALESCE(p.SuspendDate, p.EndDate) AS projectActualEndDate
     FROM Assignment a JOIN Employee e ON e.EmployeeID = a.EmployeeID
     JOIN Project p ON p.ProjectID = a.ProjectID
   </sql>
