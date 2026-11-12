@@ -3,10 +3,10 @@ package com.prampt.assignment;
 import static com.prampt.project.RuleViolation.*;
 
 import com.prampt.assignment.dto.*;
+import com.prampt.employee.EmployeeService;
+import com.prampt.employee.dto.AssignableEmployee;
 import com.prampt.project.ProjectMapper;
 import com.prampt.project.dto.ProjectRow;
-import com.prampt.stub.EmployeeRules;
-import com.prampt.stub.EmployeeRules.AssignableEmployee;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -25,14 +25,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class AssignmentService {
     private final AssignmentMapper assignmentMapper;
     private final ProjectMapper projectMapper;
-    private final EmployeeRules employeeRules;
+    private final EmployeeService employeeService;
     private final Clock clock;
 
     public AssignmentService(AssignmentMapper assignmentMapper, ProjectMapper projectMapper,
-                             EmployeeRules employeeRules, Clock clock) {
+                             EmployeeService employeeService, Clock clock) {
         this.assignmentMapper = assignmentMapper;
         this.projectMapper = projectMapper;
-        this.employeeRules = employeeRules;
+        this.employeeService = employeeService;
         this.clock = clock;
     }
 
@@ -134,7 +134,7 @@ public class AssignmentService {
     }
 
     private AssignableEmployee findEmployee(String employeeId) {
-        return employeeRules.findForAssignment(employeeId)
+        return employeeService.findForAssignment(employeeId)
             .orElseThrow(() -> notFound("직원을 찾을 수 없습니다."));
     }
 

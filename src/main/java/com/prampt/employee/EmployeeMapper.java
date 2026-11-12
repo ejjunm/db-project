@@ -1,7 +1,6 @@
 package com.prampt.employee;
 
 import com.prampt.employee.dto.*;
-import com.prampt.stub.EmployeeRules.AssignableEmployee;
 import java.time.LocalDate;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;

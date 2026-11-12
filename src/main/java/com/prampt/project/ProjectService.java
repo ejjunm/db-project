@@ -2,9 +2,9 @@ package com.prampt.project;
 
 import static com.prampt.project.RuleViolation.*;
 
+import com.prampt.common.id.ProjectIdService;
+import com.prampt.evaluation.service.EvaluationService;
 import com.prampt.project.dto.*;
-import com.prampt.stub.EvaluationRules;
-import com.prampt.stub.ProjectIdGenerator;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.EnumMap;
@@ -18,15 +18,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProjectService {
     private final ProjectMapper projectMapper;
-    private final ProjectIdGenerator projectIdGenerator;
-    private final EvaluationRules evaluationRules;
+    private final ProjectIdService projectIdService;
+    private final EvaluationService evaluationService;
     private final Clock clock;
 
-    public ProjectService(ProjectMapper projectMapper, ProjectIdGenerator projectIdGenerator,
-                          EvaluationRules evaluationRules, Clock clock) {
+    public ProjectService(ProjectMapper projectMapper, ProjectIdService projectIdService,
+                          EvaluationService evaluationService, Clock clock) {
         this.projectMapper = projectMapper;
-        this.projectIdGenerator = projectIdGenerator;
-        this.evaluationRules = evaluationRules;
+        this.projectIdService = projectIdService;
+        this.evaluationService = evaluationService;
         this.clock = clock;
     }
 
@@ -45,14 +45,14 @@ public class ProjectService {
     public ProjectDetail get(String projectId) {
         ProjectSummary project = projectMapper.findById(projectId, LocalDate.now(clock));
         if (project == null) throw notFound("프로젝트를 찾을 수 없습니다.");
-        return ProjectDetail.of(project, evaluationRules.hasEvaluation(projectId));
+        return ProjectDetail.of(project, evaluationService.existsByProject(projectId));
     }
 
     /** B-03. 채번과 등록을 한 트랜잭션으로 묶습니다 (AS-17). 없는 고객사는 FK 위반 → 404. */
     @Transactional
     public String create(ProjectRequest request) {
         checkPeriod(request);
-        String projectId = projectIdGenerator.next(request.startDate().getYear());
+        String projectId = projectIdService.next(request.startDate().getYear());
         projectMapper.insert(projectId, request);
         return projectId;
     }
@@ -62,13 +62,13 @@ public class ProjectService {
     public void update(String projectId, ProjectRequest request) {
         checkPeriod(request);
         ProjectRow project = lock(projectId);
-        if (evaluationRules.hasCustomerEvaluationOutsideCustomer(projectId, request.customerId())) {
+        if (evaluationService.hasCustomerEvaluationOutsideCustomer(projectId, request.customerId())) {
             throw conflict("DAR-009", "기존 고객평가 담당자의 소속과 달라지는 발주처 변경은 할 수 없습니다.");
         }
         boolean datesChanged = !project.startDate().equals(request.startDate())
             || !project.endDate().equals(request.endDate());
         if (datesChanged) {
-            if (evaluationRules.hasEvaluation(projectId)) {
+            if (evaluationService.existsByProject(projectId)) {
                 throw conflict("DAR-014", "평가가 등록된 프로젝트는 일자를 수정할 수 없습니다.");
             }
             LocalDate suspendDate = project.suspendDate();

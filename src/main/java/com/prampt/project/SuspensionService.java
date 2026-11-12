@@ -2,8 +2,8 @@ package com.prampt.project;
 
 import static com.prampt.project.RuleViolation.*;
 
+import com.prampt.evaluation.service.EvaluationService;
 import com.prampt.project.dto.ProjectRow;
-import com.prampt.stub.EvaluationRules;
 import java.time.Clock;
 import java.time.LocalDate;
 import org.springframework.context.annotation.Profile;
@@ -15,12 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SuspensionService {
     private final ProjectMapper projectMapper;
-    private final EvaluationRules evaluationRules;
+    private final EvaluationService evaluationService;
     private final Clock clock;
 
-    public SuspensionService(ProjectMapper projectMapper, EvaluationRules evaluationRules, Clock clock) {
+    public SuspensionService(ProjectMapper projectMapper, EvaluationService evaluationService, Clock clock) {
         this.projectMapper = projectMapper;
-        this.evaluationRules = evaluationRules;
+        this.evaluationService = evaluationService;
         this.clock = clock;
     }
 
@@ -75,7 +75,7 @@ public class SuspensionService {
         if (project.suspendDate() == null) {
             throw conflict("SFR-003-05", "중단된 프로젝트가 아닙니다.");
         }
-        if (evaluationRules.hasEvaluation(projectId)) {
+        if (evaluationService.existsByProject(projectId)) {
             throw conflict("DAR-014", "평가가 등록된 프로젝트는 중단일자를 바꿀 수 없습니다.");
         }
         return project;

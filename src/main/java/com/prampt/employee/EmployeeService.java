@@ -1,7 +1,7 @@
 package com.prampt.employee;
 
 import com.prampt.common.code.CodeValues;
-import com.prampt.stub.EmployeeRules;
+import com.prampt.employee.dto.AssignableEmployee;
 import java.util.Optional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
@@ -10,19 +10,18 @@ import org.springframework.transaction.annotation.Propagation;
 
 /**
  * 다른 담당에게 제공하는 직원 메서드 ('서로 호출하는 메서드' 시트).
- *   #1 findForAssignment → B-10 투입 등록 (기존 StubEmployeeRules 대체)
+ *   #1 findForAssignment → B-10 투입 등록
  *   #9 isActive          → C-12 평가 등록 (피평가자 재직 확인)
  */
 @Profile("oracle")
 @Service
 @Transactional(readOnly = true)
-public class EmployeeService implements EmployeeRules {
+public class EmployeeService {
     private final EmployeeMapper mapper;
 
     public EmployeeService(EmployeeMapper mapper) { this.mapper = mapper; }
 
     /** #1. 없는 직원이면 empty → B에서 404. assignable = 개발 직군 && 재직 (DAR-008). */
-    @Override
     public Optional<AssignableEmployee> findForAssignment(String employeeId) {
         return Optional.ofNullable(mapper.findAssignable(employeeId));
     }

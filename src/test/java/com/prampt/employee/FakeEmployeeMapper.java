@@ -1,7 +1,7 @@
 package com.prampt.employee;
 
 import com.prampt.employee.dto.*;
-import com.prampt.stub.EmployeeRules.AssignableEmployee;
+import com.prampt.employee.dto.AssignableEmployee;
 import java.time.LocalDate;
 import java.util.*;
 import org.springframework.dao.DataIntegrityViolationException;

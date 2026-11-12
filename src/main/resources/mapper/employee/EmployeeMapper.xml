@@ -34,7 +34,7 @@
   </select>
 
   <!-- 메서드 #1. 개발 직군 + 재직이면 투입 가능 (DAR-008), 입사일자는 투입 시작일 검사용 (DAR-005) -->
-  <select id="findAssignable" resultType="com.prampt.stub.EmployeeRules$AssignableEmployee">
+  <select id="findAssignable" resultType="com.prampt.employee.dto.AssignableEmployee">
     SELECT EmployeeID,
            HireDate,
            CASE WHEN JobGroup = '개발' AND EmploymentStatus = '재직' THEN 1 ELSE 0 END AS Assignable
