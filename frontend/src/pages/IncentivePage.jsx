@@ -5,7 +5,7 @@ import RemoteState from '../components/RemoteState'
 import PageHeader from '../components/PageHeader'
 import { query } from '../services/api'
 import { EVALUATION_TYPES } from '../services/domain'
-import { periodError } from '../services/reporting'
+import { downloadCsv, incentiveCsv, periodError } from '../services/reporting'
 
 export default function IncentivePage({ user }) {
   const [params, setParams] = useSearchParams()
@@ -31,7 +31,8 @@ export default function IncentivePage({ user }) {
     </form>
     <p className="help-text">두 날짜를 모두 비우면 전체 이력을 조회합니다. 기간과 겹치는 투입을 선택하며, 해당 프로젝트의 평가는 작성 날짜와 관계없이 집계합니다. 본인이 받은 평가는 표시하지 않습니다.</p>
     {!invalid && <RemoteState resource={report}>{report.data && <>
-      <p className="report-summary">{report.data.from ? `${report.data.from} ~ ${report.data.to}` : '전체 기간'} · {report.data.employees.length}명 · 총 경력 산정일: {report.data.careerAsOfDate}</p>
+      <div className="table-actions"><p className="report-summary">{report.data.from ? `${report.data.from} ~ ${report.data.to}` : '전체 기간'} · {report.data.employees.length}명 · 총 경력 산정일: {report.data.careerAsOfDate}</p>
+        <button type="button" className="button ghost compact" disabled={!report.data.employees.length} onClick={() => downloadCsv(`인센티브기초자료_${report.data.from ? `${report.data.from}_${report.data.to}` : '전체기간'}.csv`, incentiveCsv(report.data))}>CSV 다운로드</button></div>
       {report.data.employees.length === 0 && <p className="panel empty-state">해당 기간에 투입된 직원이 없습니다.</p>}
       {report.data.employees.map((employee) => <section key={employee.employeeId} className="panel report-card">
         <div className="panel-heading"><div><h2>{employee.employeeName} · {employee.employeeId}</h2><p>{employee.employmentStatus} · 총 경력: {employee.totalCareerText ?? '산정 불가 (퇴직일 정보 없음)'}</p></div>

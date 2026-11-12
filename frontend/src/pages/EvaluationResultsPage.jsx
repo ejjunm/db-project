@@ -6,6 +6,7 @@ import EvaluationTable from '../components/EvaluationTable'
 import { query } from '../services/api'
 import { EVALUATION_TYPES } from '../services/domain'
 import { evaluationResultError } from '../services/evaluations'
+import { downloadCsv, evaluationCsv } from '../services/reporting'
 
 export default function EvaluationResultsPage({ user }) {
   const [params, setParams] = useSearchParams()
@@ -31,7 +32,8 @@ export default function EvaluationResultsPage({ user }) {
     </RemoteState></RemoteState>
     <p className="help-text">직원과 프로젝트를 모두 선택하면 두 조건에 해당하는 평가만 조회합니다. 본인이 받은 평가는 내역과 평균에서 제외됩니다.</p>
     {invalid ? <p className="form-message" role="status">{invalid}</p> : <RemoteState resource={results}>{results.data && <>
-      <div className="panel table-panel"><div className="panel-heading"><h2>유형별 평균</h2></div><div className="table-scroll"><table>
+      <div className="panel table-panel"><div className="panel-heading"><h2>유형별 평균</h2>
+        <button type="button" className="button ghost compact" disabled={!results.data.evaluations.length} onClick={() => downloadCsv(`평가결과_${[filters.employeeId, filters.projectId, filters.type].filter(Boolean).join('_')}.csv`, evaluationCsv(results.data.evaluations))}>평가 내역 CSV</button></div><div className="table-scroll"><table>
         <thead><tr><th>평가 유형</th><th>평가 수</th><th>업무 수행 평균</th><th>의사소통 평균</th></tr></thead><tbody>
           {results.data.averages.map((average) => <tr key={average.evaluationType}><td>{EVALUATION_TYPES[average.evaluationType]}</td><td>{average.evaluationCount}</td><td>{Number(average.workScoreAverage).toFixed(2)} / 5</td><td>{Number(average.commScoreAverage).toFixed(2)} / 5</td></tr>)}
           {results.data.averages.length === 0 && <tr><td colSpan={4} className="empty-cell">집계할 평가가 없습니다.</td></tr>}
