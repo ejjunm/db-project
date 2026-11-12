@@ -461,12 +461,12 @@ SELECT a.AssignmentID, a.EmployeeID, a.ProjectID, a.Role, a.AssignStartDate,
 -- ============================================================
 
 PROMPT
-PROMPT [B 메서드 #3] 끝나지 않은 투입이 있는 직원 (A-15 직군 변경, A-18 퇴직 처리)
+PROMPT [B 메서드 #3] 끝나지 않은 투입(종료일 > 기준일)이 있는 직원 (A-15 직군 변경, A-18 퇴직 처리)
 PROMPT 기대: 총 22명 (20240001, 20240002, 20250001, 20260001, 20260005~20260022)
 
 SELECT DISTINCT a.EmployeeID
   FROM Assignment a
- WHERE a.AssignEndDate >= TO_DATE(:today, 'YYYY-MM-DD')
+ WHERE a.AssignEndDate > TO_DATE(:today, 'YYYY-MM-DD')
  ORDER BY a.EmployeeID;
 
 PROMPT

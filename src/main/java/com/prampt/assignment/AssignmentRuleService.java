@@ -22,7 +22,7 @@ public class AssignmentRuleService {
         this.clock = clock;
     }
 
-    /** #3 끝나지 않은(종료일 ≥ 오늘) 투입이 있는지. A-15 직군 변경, A-18 퇴직 처리 */
+    /** #3 끝나지 않은(종료일 > 오늘) 투입이 있는지. 오늘 끝나는 투입은 제외. A-15 직군 변경, A-18 퇴직 처리 */
     public boolean hasOpenAssignment(String employeeId) {
         return mapper.existsOpenAssignment(employeeId, LocalDate.now(clock));
     }

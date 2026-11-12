@@ -122,11 +122,12 @@
       FROM dual
   </select>
 
-  <!-- #3 끝나지 않은 투입 (A-15 직군 변경, A-18 퇴직 처리) -->
+  <!-- #3 끝나지 않은 투입 (A-15 직군 변경, A-18 퇴직 처리).
+       오늘 끝나는 투입은 끝난 것으로 봐서 마지막 근무일 당일에 퇴직 처리할 수 있게 함 (AS-32) -->
   <select id="existsOpenAssignment" resultType="boolean">
     SELECT CASE WHEN EXISTS (SELECT 1 FROM Assignment
                               WHERE EmployeeID = #{employeeId}
-                                AND AssignEndDate &gt;= #{today})
+                                AND AssignEndDate &gt; #{today})
                 THEN 1 ELSE 0 END
       FROM dual
   </select>
