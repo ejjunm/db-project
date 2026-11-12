@@ -27,6 +27,16 @@ export function evaluationError(body, members, employeeId) {
   return ''
 }
 
+// Evaluatees I already evaluated in this project and type, with counts.
+// Customer entries are unique per contact, so the page only shows their count instead of blocking.
+export function evaluatedTargets(written, projectId, type) {
+  const counts = new Map()
+  for (const item of written) {
+    if (item.projectId === projectId && item.evaluationType === type) counts.set(item.evaluateeEmployeeId, (counts.get(item.evaluateeEmployeeId) || 0) + 1)
+  }
+  return counts
+}
+
 export function evaluationResultError(filters) {
   if (!filters.employeeId && !filters.projectId) return '직원 또는 프로젝트를 하나 이상 선택해 주세요.'
   if (filters.employeeId && !/^[0-9]{8}$/.test(filters.employeeId)) return '직원번호는 숫자 8자리입니다.'

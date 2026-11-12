@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluationError, evaluationPayload, evaluationResultError, evaluationTypesFor } from '../src/services/evaluations.js'
+import { evaluatedTargets, evaluationError, evaluationPayload, evaluationResultError, evaluationTypesFor } from '../src/services/evaluations.js'
 
 const pm = '20240001', peer = '20240002'
 const members = [{ employeeId: pm, roles: ['PM', '테스터'] }, { employeeId: peer, roles: ['프로그래머'] }]
@@ -39,4 +39,17 @@ test('manager results require at least one valid scope and allow intersecting em
   assert.equal(evaluationResultError({ employeeId: peer, projectId: 'P2026001', type: '고객' }), '')
   assert.ok(evaluationResultError({ projectId: 'invalid' }))
   assert.ok(evaluationResultError({ projectId: 'P2026001', type: 'customer' }))
+})
+
+test('already evaluated targets are counted per project and type', () => {
+  const written = [
+    { projectId: 'P2026009', evaluationType: 'PM', evaluateeEmployeeId: peer },
+    { projectId: 'P2026009', evaluationType: '고객', evaluateeEmployeeId: peer },
+    { projectId: 'P2026009', evaluationType: '고객', evaluateeEmployeeId: peer },
+    { projectId: 'P2026002', evaluationType: 'PM', evaluateeEmployeeId: '20240003' },
+  ]
+  assert.deepEqual([...evaluatedTargets(written, 'P2026009', 'PM')], [[peer, 1]])
+  assert.equal(evaluatedTargets(written, 'P2026009', '고객').get(peer), 2)
+  assert.equal(evaluatedTargets(written, 'P2026009', '동료').size, 0)
+  assert.equal(evaluatedTargets([], 'P2026009', 'PM').size, 0)
 })

@@ -5,9 +5,9 @@ import RemoteState from '../components/RemoteState'
 import PageHeader from '../components/PageHeader'
 import { api } from '../services/api'
 import { EVALUATION_TYPES } from '../services/domain'
-import { evaluationError, evaluationPayload, evaluationTypesFor } from '../services/evaluations'
+import { evaluatedTargets, evaluationError, evaluationPayload, evaluationTypesFor } from '../services/evaluations'
 
-function EvaluationForm({ projectId, members, user }) {
+function EvaluationForm({ projectId, members, user, written }) {
   const types = evaluationTypesFor(members, user.employeeId)
   const [type, setType] = useState(types[0] || '')
   const [target, setTarget] = useState('')
@@ -17,6 +17,8 @@ function EvaluationForm({ projectId, members, user }) {
   const customer = type === '고객'
   const contacts = useResource(customer && types.includes('고객') ? `/projects/${encodeURIComponent(projectId)}/customer-contacts` : null)
   const targets = members.filter((member) => customer || member.employeeId !== user.employeeId)
+  const done = evaluatedTargets(written.data || [], projectId, type)
+  const doneCount = targets.filter((member) => done.has(member.employeeId)).length
 
   async function submit(event) {
     event.preventDefault()
@@ -33,7 +35,7 @@ function EvaluationForm({ projectId, members, user }) {
     setBusy(true)
     try {
       await api(`/projects/${encodeURIComponent(projectId)}/evaluations`, { method: 'POST', body })
-      form.reset(); setTarget('')
+      form.reset(); setTarget(''); written.reload()
       setNotice(customer && body.evaluateeEmployeeId === user.employeeId
         ? '고객평가를 등록했습니다. 본인이 받은 평가는 내 평가 목록에 표시되지 않습니다.'
         : '평가를 등록했습니다. 내가 작성·입력한 평가에서 확인할 수 있습니다.')
@@ -60,23 +62,26 @@ function EvaluationForm({ projectId, members, user }) {
       </RemoteState>}
       <label className="field">평가 대상<select name="evaluateeEmployeeId" value={target} onChange={(event) => setTarget(event.target.value)} required>
         <option value="" disabled>프로젝트 참여자를 선택해 주세요</option>
-        {targets.map((member) => <option key={member.employeeId} value={member.employeeId}>{member.employeeName} · {member.employeeId} · {member.roles.join(', ') || '참여자'}</option>)}
+        {targets.map((member) => <option key={member.employeeId} value={member.employeeId} disabled={!customer && done.has(member.employeeId)}>{member.employeeName} · {member.employeeId} · {member.roles.join(', ') || '참여자'}{done.has(member.employeeId) ? (customer ? ` · 고객평가 ${done.get(member.employeeId)}건 입력됨` : ' · 평가 완료') : ''}</option>)}
       </select></label>
       {targets.length === 0 && <p className="help-text">평가할 수 있는 다른 참여자가 없습니다.</p>}
+      {targets.length > 0 && !customer && <p className="help-text">이 유형으로 {targets.length}명 중 {doneCount}명을 평가했습니다.{doneCount === targets.length ? ' 모든 대상을 평가했습니다.' : ''}</p>}
       <div className="form-grid">
         <div><label className="field">업무 수행 점수<select name="workScore" defaultValue="" required><option value="" disabled>점수 선택</option>{[1, 2, 3, 4, 5].map((score) => <option key={score} value={score}>{score}점</option>)}</select></label>
           <label className="field">업무 수행 의견 (선택)<textarea name="workComment" rows={5} maxLength={1000} placeholder="1000자 이내" /></label></div>
         <div><label className="field">의사소통 점수<select name="commScore" defaultValue="" required><option value="" disabled>점수 선택</option>{[1, 2, 3, 4, 5].map((score) => <option key={score} value={score}>{score}점</option>)}</select></label>
           <label className="field">의사소통 의견 (선택)<textarea name="commComment" rows={5} maxLength={1000} placeholder="1000자 이내" /></label></div>
       </div>
-      <button className="button primary" disabled={!targets.length || (customer && (contacts.loading || Boolean(contacts.error) || !contacts.data?.length))}>{busy ? '등록 중…' : '평가 등록'}</button>
+      <button className="button primary" disabled={!targets.length || (!customer && doneCount === targets.length) || (customer && (contacts.loading || Boolean(contacts.error) || !contacts.data?.length))}>{busy ? '등록 중…' : '평가 등록'}</button>
     </fieldset>
   </form>
 }
 
 function ProjectEvaluation({ projectId, user }) {
   const members = useResource(`/projects/${encodeURIComponent(projectId)}/members`)
-  return <RemoteState resource={members}>{members.data && <EvaluationForm projectId={projectId} members={members.data} user={user} />}</RemoteState>
+  // Display only: if this fails the form still works and the server rejects duplicates.
+  const written = useResource('/evaluations/me')
+  return <RemoteState resource={members}>{members.data && <EvaluationForm projectId={projectId} members={members.data} user={user} written={written} />}</RemoteState>
 }
 
 export default function EvaluationCreatePage({ user }) {
