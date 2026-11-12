@@ -4,7 +4,7 @@ import RemoteState from '../components/RemoteState'
 import Icon from '../components/Icon'
 import { query } from '../services/api'
 import { AUTH_LEVELS } from '../services/auth'
-import { addDays, daysBetween, endingSoon, headcount, idleDevelopers, periodProgress, projectStaffing, roleCounts, splitHistory } from '../services/dashboard'
+import { activeDevelopers, addDays, daysBetween, endingSoon, headcount, idleDevelopers, periodProgress, projectStaffing, roleCounts, splitHistory } from '../services/dashboard'
 import { todaySeoul } from '../services/domain'
 
 const dDay = (today, date) => { const days = daysBetween(today, date); return days === 0 ? 'D-DAY' : `D-${days}` }
@@ -45,16 +45,17 @@ function ManagerDashboard({ user, today }) {
       const rows = current.data
       const counts = projects.data.statusCounts
       const staffing = projectStaffing(projects.data.projects, rows)
-      const idle = idleDevelopers(developers.data, rows)
+      const active = activeDevelopers(developers.data, today)
+      const idle = idleDevelopers(active, rows)
       const ending = endingSoon(rows, today)
       const roles = roleCounts(rows)
       const maxRole = Math.max(1, ...roles.map((item) => item.count))
       const busy = headcount(rows)
-      const rate = developers.data.length ? Math.min(100, Math.round((busy / developers.data.length) * 100)) : 0
+      const rate = active.length ? Math.min(100, Math.round((busy / active.length) * 100)) : 0
       return <>
         <section className="kpi-band" aria-label="주요 지표">
           <div className="kpi"><span>수행 중 프로젝트</span><strong>{counts.IN_PROGRESS ?? 0}<small>개</small></strong><p>예정 {counts.PLANNED ?? 0} · 중단 {counts.SUSPENDED ?? 0} · 종료 {counts.COMPLETED ?? 0}</p></div>
-          <div className="kpi"><span>현재 투입 인원</span><strong>{busy}<small>명</small></strong><p>재직 개발자 {developers.data.length}명 중 {rate}%</p></div>
+          <div className="kpi"><span>현재 투입 인원</span><strong>{busy}<small>명</small></strong><p>재직 개발자 {active.length}명 중 {rate}%</p></div>
           <div className="kpi"><span>투입 대기 개발자</span><strong>{idle.length}<small>명</small></strong><p>오늘 투입되지 않은 재직 개발자</p></div>
           <div className="kpi"><span>30일 내 종료 투입</span><strong>{ending.length}<small>건</small></strong><p>{addDays(today, 30)}까지 종료 예정</p></div>
         </section>
@@ -110,11 +111,10 @@ function EmployeeDashboard({ user, today }) {
         </div>
         <div className="dash-grid">
           <section className="panel table-panel"><div className="panel-heading"><div><h2>최근 참여 이력</h2><p>투입 중 · 예정 · 종료 순</p></div><Link className="button ghost compact" to="/me/history">전체 이력</Link></div>
-            <div className="table-scroll"><table><thead><tr><th>프로젝트</th><th>직무</th><th>투입 기간</th><th>상태</th><th /></tr></thead><tbody>
-              {recent.map((row) => { const state = row.assignEndDate < today ? ['COMPLETED', '종료'] : row.assignStartDate > today ? ['PLANNED', '예정'] : ['IN_PROGRESS', '투입 중']
-                return <tr key={row.assignmentId}><td><strong>{row.projectName}</strong><br />{row.projectId}</td><td>{row.role}</td><td>{row.assignStartDate} ~ {row.assignEndDate}</td><td><span className={`status-chip ${state[0]}`}>{state[1]}</span></td>
-                  <td>{state[0] === 'COMPLETED' && <Link to={`/evaluations/new?projectId=${encodeURIComponent(row.projectId)}`}>평가 작성 →</Link>}</td></tr> })}
-              {!recent.length && <tr><td colSpan={5} className="empty-cell">아직 참여한 프로젝트가 없습니다.</td></tr>}
+            <div className="table-scroll"><table><thead><tr><th>프로젝트</th><th>직무</th><th>투입 기간</th><th>상태</th></tr></thead><tbody>
+              {recent.map((row) => { const state = row.assignEndDate < today ? ['COMPLETED', '투입 종료'] : row.assignStartDate > today ? ['PLANNED', '예정'] : ['IN_PROGRESS', '투입 중']
+                return <tr key={row.assignmentId}><td><strong>{row.projectName}</strong><br />{row.projectId}</td><td>{row.role}</td><td>{row.assignStartDate} ~ {row.assignEndDate}</td><td><span className={`status-chip ${state[0]}`}>{state[1]}</span></td></tr> })}
+              {!recent.length && <tr><td colSpan={4} className="empty-cell">아직 참여한 프로젝트가 없습니다.</td></tr>}
             </tbody></table></div>
           </section>
           <aside className="dash-side">

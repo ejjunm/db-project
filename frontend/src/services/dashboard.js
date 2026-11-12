@@ -49,6 +49,9 @@ export function roleCounts(rows) {
 
 export const headcount = (rows) => new Set(rows.map((row) => row.employeeId)).size
 
+// Developers registered ahead of their hire date are not available yet.
+export const activeDevelopers = (developers, today) => developers.filter((employee) => !employee.hireDate || employee.hireDate <= today)
+
 export function idleDevelopers(developers, rows) {
   const busy = new Set(rows.map((row) => row.employeeId))
   return developers.filter((employee) => !busy.has(employee.employeeId))

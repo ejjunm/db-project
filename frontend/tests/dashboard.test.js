@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addDays, endingSoon, headcount, idleDevelopers, periodProgress, projectStaffing, roleCounts, splitHistory } from '../src/services/dashboard.js'
+import { activeDevelopers, addDays, endingSoon, headcount, idleDevelopers, periodProgress, projectStaffing, roleCounts, splitHistory } from '../src/services/dashboard.js'
 
 const row = (assignmentId, employeeId, employeeName, projectId, role, assignStartDate = '2026-01-01', assignEndDate = '2026-12-31') =>
   ({ assignmentId, employeeId, employeeName, projectId, projectName: projectId, role, assignStartDate, assignEndDate })
@@ -28,6 +28,8 @@ test('an employee with two roles counts once in headcount and once per project, 
 test('idle developers exclude anyone assigned today', () => {
   const developers = [{ employeeId: 'A' }, { employeeId: 'B' }, { employeeId: 'Z' }]
   assert.deepEqual(idleDevelopers(developers, [row(1, 'A', '가', 'P1', 'PM')]).map((item) => item.employeeId), ['B', 'Z'])
+  const hired = [{ employeeId: 'A', hireDate: '2026-11-12' }, { employeeId: 'B', hireDate: '2027-03-01' }]
+  assert.deepEqual(activeDevelopers(hired, '2026-11-12').map((item) => item.employeeId), ['A'])
 })
 
 test('ending soon includes today and the limit day, sorted by end date', () => {
