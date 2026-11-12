@@ -20,7 +20,7 @@ C 업무 HTTP API는 **16개**다. C-02·03은 분담표대로 SQL 시연이다.
 | C-12 | POST `/api/projects/{projectId}/evaluations` | 유형별 평가 권한 | 201 `{evaluationId}` |
 | C-13 | GET `/api/evaluations/me` | 로그인 | 200 본인이 작성·입력한 평가 배열(본인이 받은 평가 제외) |
 | C-14 | GET `/api/evaluations?employeeId=&projectId=&type=` | 경영진 | 200 `{averages, evaluations}` |
-| C-15 | GET `/api/history/me` | 로그인 | 200 본인 투입 이력 배열 |
+| C-15 | GET `/api/history/me` | 로그인 | 200 본인 투입 이력 배열 (C-15~17 각 행에 프로젝트 실제 종료일 `projectActualEndDate` 포함) |
 | C-16 | GET `/api/history/employees/{employeeId}` | 경영진 | 200 투입 이력 배열(퇴직자 포함) |
 | C-17 | GET `/api/history/assignments?date=YYYY-MM-DD` | 경영진 | 200 지정일 투입 배열(과거·오늘) |
 | C-18 | GET `/api/history/incentive?from=YYYY-MM-DD&to=YYYY-MM-DD` | 경영진 | 200 `{from, to, careerAsOfDate, employees}` |

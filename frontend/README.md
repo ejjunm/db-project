@@ -1,6 +1,6 @@
 # DB Project — React frontend
 
-React + Vite frontend integrated with the A/B/C business APIs from `main` (`441efac`, including PR #9). The `feature/dai-frontend-complete` work adds the remaining screens and actions for all 46 existing business HTTP operations (A: 18, B: 12, C: 16). This is API coverage, not a claim that live Oracle acceptance testing has passed. Authentication uses the backend HTTP session; there are no browser-stored permissions or fallback mock project data.
+React + Vite frontend integrated with the A/B/C business APIs from `main` (`441efac`, including PR #9). The `feature/dai-frontend-complete` work adds the remaining screens and actions for all 47 existing business HTTP operations (A: 19, B: 12, C: 16). This is API coverage, not a claim that live Oracle acceptance testing has passed. Authentication uses the backend HTTP session; there are no browser-stored permissions or fallback mock project data.
 
 ## Local setup
 
@@ -41,7 +41,7 @@ All requests go to `/api` on the frontend origin and are proxied to the backend.
 | Login, signup, email availability | POST `/api/auth/login`, POST `/api/auth/signup`, GET `/api/auth/login-id/check` |
 | Restore session, logout | GET `/api/me`, POST `/api/auth/logout` |
 | Profile, name/education edit, password change | GET/PATCH `/api/me`, PATCH `/api/me/password` |
-| Prior careers: list / add / edit | GET/POST `/api/me/careers`, PUT `/api/me/careers/{careerId}` |
+| Prior careers: list / add / edit / delete | GET/POST `/api/me/careers`, PUT/DELETE `/api/me/careers/{careerId}` |
 | Skills: catalog / add / remove owned skill | GET `/api/skills?category=`, POST `/api/me/skills`, DELETE `/api/me/skills/{skillId}`; owned skills in GET `/api/me` |
 | Projects, filters, status counts | GET `/api/projects` |
 | Project creation / detail / edit / cancellation before start | POST `/api/projects`, GET/PUT/DELETE `/api/projects/{projectId}` |
@@ -55,9 +55,9 @@ All requests go to `/api` on the frontend origin and are proxied to the backend.
 | Employee search / full details / HR and two-level role management | GET `/api/employees`, GET `/api/employees/{employeeId}`, PATCH `/api/employees/{employeeId}/hr`, PATCH `/api/employees/{employeeId}/auth-level` |
 | Manager password reset / retirement or restoration | POST `/api/employees/{employeeId}/password-reset`, PATCH `/api/employees/{employeeId}/status` |
 | Evaluation creation: participants / customer contacts / submit | GET `/api/projects/{projectId}/members`, GET `/api/projects/{projectId}/customer-contacts`, POST `/api/projects/{projectId}/evaluations` |
-| Manager evaluation results and averages | GET `/api/evaluations?employeeId=&projectId=&type=` |
+| Manager evaluation results and averages, CSV of the listed evaluations | GET `/api/evaluations?employeeId=&projectId=&type=` |
 | Manager employee history / assignments on a date | GET `/api/history/employees/{employeeId}`, GET `/api/history/assignments?date=` |
-| Incentive source report | GET `/api/history/incentive?from=&to=` |
+| Incentive source report and its CSV download | GET `/api/history/incentive?from=&to=` |
 
 Signup sends an email in `loginId`, an issued eight-digit `employeeId`, `employeeName`, `rrn`, `finalEducation`, `hireDate`, `jobGroup`, and `password`. Confirmation is validated locally and not sent. Education uses `고졸 이하`; assignment roles are `PM`, `PL`, `분석가`, `설계자`, `프로그래머`, `테스터`.
 
@@ -117,7 +117,7 @@ Before team acceptance, verify against the prepared Oracle database:
 
 ## Scope and verification limits
 
-The existing A/B/C business HTTP operations now have frontend calls and reachable screens. Functions for which the backend has no API are deliberately absent: career deletion, customer/contact deletion, evaluation editing/deletion, skill-catalog creation/editing (C-02/C-03 are SQL demonstrations), custom per-person permission checkboxes, password-reset email delivery and incentive payment calculations. Two global roles remain `일반직원` and `경영진`.
+The existing A/B/C business HTTP operations now have frontend calls and reachable screens. Functions for which the backend has no API are deliberately absent: customer/contact deletion, evaluation editing/deletion, skill-catalog creation/editing (C-02/C-03 are SQL demonstrations), custom per-person permission checkboxes, password-reset email delivery and incentive payment calculations. Two global roles remain `일반직원` and `경영진`.
 
 The implementation was checked against controller/DTO/service contracts. Automated frontend tests, lint/build and isolated browser checks with intercepted API fixtures do not replace the live Oracle acceptance steps above. No production fallback fixtures are included in the app. See `../docs/C_개발현황과_연동.md` for the C request/response contract and access rules.
 
