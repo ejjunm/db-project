@@ -54,7 +54,7 @@ export default function App() {
     {['login', 'register', 'forgot-password'].map((mode) => <Route key={mode} path={mode} element={user ? <Navigate to="/" replace /> : <AuthPage key={mode} mode={mode} onLogin={setUser} />} />)}
     <Route element={user ? <MainLayout user={user} permissions={permissions} onLogout={handleLogout} /> : <Navigate to="/login" replace />}>
       <Route index element={<Navigate to="/dashboard" replace />} />
-      <Route path="dashboard" element={<DashboardPage user={user} permissions={permissions} />} />
+      <Route path="dashboard" element={<DashboardPage user={user} />} />
       <Route path="me" element={<MyWorkspacePage user={user} onUserChange={setUser} mode="profile" />} />
       <Route path="me/history" element={<MyWorkspacePage key="history" mode="history" />} />
       <Route path="evaluations/me" element={<MyWorkspacePage key="evaluations" mode="evaluations" />} />

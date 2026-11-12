@@ -1,0 +1,72 @@
+import { ROLES } from './domain.js'
+
+const DAY = 86400000
+const toTime = (date) => Date.parse(`${date}T00:00:00Z`)
+
+export const daysBetween = (from, to) => Math.round((toTime(to) - toTime(from)) / DAY)
+
+export function addDays(date, days) {
+  return new Date(toTime(date) + days * DAY).toISOString().slice(0, 10)
+}
+
+// Elapsed share of a period, counting both end dates, clamped to 0–100.
+export function periodProgress(start, end, today) {
+  const total = daysBetween(start, end) + 1
+  const elapsed = daysBetween(start, today) + 1
+  return Math.min(100, Math.max(0, Math.round((elapsed / total) * 100)))
+}
+
+const roleOrder = (role) => (ROLES.includes(role) ? ROLES.indexOf(role) : ROLES.length)
+
+// One employee may hold several roles in a project; they count once but keep every role row.
+export function groupMembers(rows) {
+  const members = new Map()
+  for (const row of rows) {
+    const member = members.get(row.employeeId) || { employeeId: row.employeeId, employeeName: row.employeeName, assignments: [] }
+    member.assignments.push(row)
+    members.set(row.employeeId, member)
+  }
+  return [...members.values()]
+    .map((member) => ({ ...member, assignments: member.assignments.sort((a, b) => roleOrder(a.role) - roleOrder(b.role)) }))
+    .sort((a, b) => roleOrder(a.assignments[0].role) - roleOrder(b.assignments[0].role) || a.employeeName.localeCompare(b.employeeName, 'ko'))
+}
+
+// Projects running today joined with today's assignments, busiest first.
+export function projectStaffing(projects, rows) {
+  const byProject = new Map()
+  for (const row of rows) byProject.set(row.projectId, [...(byProject.get(row.projectId) || []), row])
+  const running = projects.filter((project) => project.status === 'IN_PROGRESS' || byProject.has(project.projectId))
+  return running
+    .map((project) => ({ project, members: groupMembers(byProject.get(project.projectId) || []) }))
+    .sort((a, b) => b.members.length - a.members.length || a.project.projectId.localeCompare(b.project.projectId))
+}
+
+export function roleCounts(rows) {
+  const counts = Object.fromEntries(ROLES.map((role) => [role, 0]))
+  for (const row of rows) counts[row.role] = (counts[row.role] || 0) + 1
+  return ROLES.map((role) => ({ role, count: counts[role] }))
+}
+
+export const headcount = (rows) => new Set(rows.map((row) => row.employeeId)).size
+
+export function idleDevelopers(developers, rows) {
+  const busy = new Set(rows.map((row) => row.employeeId))
+  return developers.filter((employee) => !busy.has(employee.employeeId))
+}
+
+export function endingSoon(rows, today, days = 30) {
+  const limit = addDays(today, days)
+  return rows
+    .filter((row) => row.assignEndDate >= today && row.assignEndDate <= limit)
+    .sort((a, b) => a.assignEndDate.localeCompare(b.assignEndDate) || a.employeeName.localeCompare(b.employeeName, 'ko'))
+}
+
+// Splits an employee's own history into current, upcoming and finished assignments.
+export function splitHistory(rows, today) {
+  const byStart = (a, b) => b.assignStartDate.localeCompare(a.assignStartDate)
+  return {
+    current: rows.filter((row) => row.assignStartDate <= today && today <= row.assignEndDate).sort(byStart),
+    upcoming: rows.filter((row) => row.assignStartDate > today).sort((a, b) => a.assignStartDate.localeCompare(b.assignStartDate)),
+    past: rows.filter((row) => row.assignEndDate < today).sort(byStart),
+  }
+}
