@@ -13,7 +13,7 @@
 | Oracle JDBC (ojdbc11) | 23.7.0.25.01 |
 | Swagger (springdoc-openapi) | 2.8.17 |
 
-Oracle DB는 기존에 준비한 설치 파일 기준입니다. 실제 DB 연결은 아직 검증하지 않았습니다.
+Oracle DB는 기존에 준비한 설치 파일 기준입니다. 2026-11-14에 이 버전의 Oracle에서 팀 SQL 스크립트(00~03)로 DB를 만들고 C 담당 API를 실제로 호출해 확인했습니다(`main` 0ff82ca 기준). API 40개 검사, 동시성, 총경력 경계, 실행계획, 화면 통합 시나리오 결과는 [C Oracle 검증 결과](docs/C_Oracle_검증결과.md)에 정리했습니다.
 DB 서버 버전과 JDBC 드라이버 버전은 서로 다른 항목입니다.
 
 ## C 담당 기능
