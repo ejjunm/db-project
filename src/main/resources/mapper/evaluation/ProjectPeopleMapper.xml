@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.prampt.evaluation.mapper.ProjectPeopleMapper">
-  <!-- 재투입은 역할 중복을 만들지 않는다. 종료된 참여도 평가 대상 선택에 필요하다. -->
+  <!-- 재투입은 역할 중복을 만들지 않는다. 종료된 참여도 평가 대상 선택에 필요하다.
+       AS-04·SFR-002-07: 퇴직자는 평가 대상에서 제외하므로 선택 목록에도 재직자만 반환한다. -->
   <select id="members" resultType="com.prampt.evaluation.dto.ProjectPeopleDtos$RoleRow">
     SELECT DISTINCT pa.EmployeeID, e.EmployeeName, a.Role
       FROM Participation pa JOIN Employee e ON e.EmployeeID = pa.EmployeeID
       LEFT JOIN Assignment a ON a.EmployeeID = pa.EmployeeID AND a.ProjectID = pa.ProjectID
      WHERE pa.ProjectID = #{projectId}
+       AND e.EmploymentStatus = '재직'
      ORDER BY pa.EmployeeID, a.Role
   </select>
   <select id="contacts" resultType="com.prampt.evaluation.dto.ProjectPeopleDtos$Contact">

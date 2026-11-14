@@ -29,7 +29,7 @@ public class ProjectEvaluationController {
     }
 
     @CAccess(managerOnly = false) @GetMapping("/members")
-    @Operation(summary = "C-10 프로젝트 참여자 목록", description = "해당 프로젝트 참여자 또는 경영진. 과거 참여도 포함하며 같은 직원의 직무를 roles 배열로 묶습니다.")
+    @Operation(summary = "C-10 프로젝트 참여자 목록", description = "해당 프로젝트 참여자 또는 경영진. 과거 참여도 포함하며 같은 직원의 직무를 roles 배열로 묶습니다. 퇴직자는 평가 대상이 아니므로 제외합니다(AS-04).")
     public List<Member> members(@PathVariable @Pattern(regexp = "P[0-9]{7}") String projectId, @LoginUser SessionUser user) {
         return people.members(projectId, user);
     }

@@ -24,7 +24,7 @@
 | C-07 | 고객사 담당자 목록     | GET    | `/api/customers/{customerId}/contacts`        | 경영진                | Path: `customerId`                                   | 200 담당자 목록: `contactId, contactName, contactInfo` | 중   | 완료 |
 | C-08 | 고객사 담당자 등록     | POST   | `/api/customers/{customerId}/contacts`        | 경영진                | Path: `customerId`; Body: `contactName, contactInfo` | 201 `{contactId}`                                 | 중   | 완료 |
 | C-09 | 담당자 수정         | PUT    | `/api/contacts/{contactId}`                   | 경영진                | Path: `contactId`; Body: `contactName, contactInfo`  | 204, 본문 없음                                        | 중   | 완료 |
-| C-10 | 프로젝트 참여자 목록 | GET | `/api/projects/{projectId}/members` | 해당 프로젝트 참여자 또는 경영진 | Path: `projectId` | 200 `[{employeeId, employeeName, roles}]` | 상 | 진행 중 |
+| C-10 | 프로젝트 참여자 목록 | GET | `/api/projects/{projectId}/members` | 해당 프로젝트 참여자 또는 경영진 | Path: `projectId` | 200 `[{employeeId, employeeName, roles}]`. 퇴직자 제외 | 상 | 진행 중 |
 | C-11 | 발주처 담당자 조회 | GET | `/api/projects/{projectId}/customer-contacts` | 해당 프로젝트 PM | Path: `projectId` | 200 `[{contactId, contactName}]` | 상 | 진행 중 |
 | C-12 | 고객·PM·동료 평가 등록 | POST | `/api/projects/{projectId}/evaluations` | 로그인 및 유형별 평가 권한 충족 | Path: `projectId`; Body: 아래 필드 | 201 `{evaluationId}` | 상 | 진행 중 |
 | C-13 | 내가 작성·입력한 평가 | GET | `/api/evaluations/me` | 로그인 | 없음. 서버 세션으로 본인 확인 | 200 평가 목록: 프로젝트·유형·피평가자·점수·내용·평가일. 본인이 피평가자인 평가는 제외 | 중 | 완료 |

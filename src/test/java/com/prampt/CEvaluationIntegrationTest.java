@@ -85,7 +85,8 @@ class CEvaluationIntegrationTest {
 
     @Test void membersGroupRolesAndAllowPastParticipantsOrManagement() throws Exception {
         mvc.perform(get("/api/projects/" + PROJECT + "/members").session(peer()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[*].employeeId", not(hasItem("20240003"))))
                 .andExpect(jsonPath("$[1].employeeId").value("20240002"))
                 .andExpect(jsonPath("$[1].roles", containsInAnyOrder("프로그래머", "테스터")));
         mvc.perform(get("/api/projects/" + PROJECT + "/members").session(user("20240004", "일반직원")))
