@@ -22,12 +22,20 @@ export default function HistoryManagementPage() {
     : employeeId ? `/history/employees/${employeeId}` : null
   const history = useResource(path)
 
+  // Only the date tab submits a form; the employee tab loads as soon as an employee is picked.
   function submit(event) {
     event.preventDefault()
     const value = Object.fromEntries(new FormData(event.currentTarget))
-    const failure = mode === 'date' ? historyDateError(value.date, todaySeoul()) : ''
+    const failure = historyDateError(value.date, todaySeoul())
     setError(failure)
-    if (!failure) setParams({ mode, ...value })
+    if (!failure) {
+      setParams({ mode, ...value })
+      if (value.date === date) history.reload()
+    }
+  }
+  function pickEmployee(next) {
+    setError(''); setParams(next ? { employeeId: next } : {})
+    if (next && next === employeeId) history.reload()
   }
   function changeMode(next) { setError(''); setParams(next === 'date' ? { mode: next, date: todaySeoul() } : {}) }
 
@@ -40,7 +48,7 @@ export default function HistoryManagementPage() {
     {(error || invalid) && <p className="form-message error" role="alert">{error || invalid}</p>}
     {mode === 'employee' ? <RemoteState resource={employees}>
       <div className="panel filter-panel" key={`employee:${employeeId}`}>
-        <label>직원{employees.data && <SearchSelect items={employees.data} value={employeeId} onChange={(next) => { setError(''); setParams(next ? { employeeId: next } : {}) }}
+        <label>직원{employees.data && <SearchSelect items={employees.data} value={employeeId} onChange={pickEmployee}
           getKey={(employee) => employee.employeeId} getLabel={(employee) => employee.employeeName} getDetail={(employee) => `${employee.jobGroup} · ${employee.employmentStatus}`} />}</label>
         <p className="help-text">이름이나 직원번호를 입력해 고르면 바로 조회합니다. 퇴직 직원의 이력도 조회할 수 있습니다.</p>
       </div>

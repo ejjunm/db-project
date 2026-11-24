@@ -53,6 +53,8 @@ export default function EvaluationResultsPage({ user }) {
     setError(''); setNotice('')
     const values = Object.fromEntries(new FormData(event.currentTarget))
     setParams(Object.fromEntries(Object.entries(values).filter(([, value]) => value !== '')))
+    // Changed filters load automatically; only refresh explicitly when the query is unchanged.
+    if (query(values) === query(filters)) results.reload()
   }
   async function remove(row) {
     if (busy || !window.confirm(`${row.evaluateeEmployeeName}님이 ${row.projectName}에서 받은 ${EVALUATION_TYPES[row.evaluationType]}(${row.evaluationDate})를 삭제하시겠습니까? 삭제한 평가는 내역과 평균에서 빠지며 되돌릴 수 없습니다.`)) return

@@ -47,7 +47,11 @@ export default function IncentivePage({ user }) {
   const invalid = periodError(from, to)
   const report = useResource(invalid ? null : `/history/incentive${query({ from, to })}`)
   const presets = incentivePresets(todaySeoul())
-  function apply(next) { setError(''); setOpened(''); setParams(next.from ? next : {}) }
+  function apply(next) {
+    setError(''); setOpened(''); setParams(next.from ? next : {})
+    // Changed periods load automatically; only refresh explicitly when the period is unchanged.
+    if ((next.from || '') === from && (next.to || '') === to) report.reload()
+  }
   function submit(event) {
     event.preventDefault()
     const values = Object.fromEntries(new FormData(event.currentTarget))

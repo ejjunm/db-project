@@ -25,6 +25,23 @@ test('an employee with two roles counts once in headcount and once per project, 
   assert.equal(roleCounts(rows).find((item) => item.role === '프로그래머').count, 1)
 })
 
+test('role headcounts deduplicate employee IDs across projects and periods, independently per role', () => {
+  const rows = [
+    row(1, 'A', '동명이인', 'P1', '프로그래머'),
+    row(2, 'A', '동명이인', 'P2', '프로그래머'),
+    row(3, 'A', '동명이인', 'P1', '프로그래머', '2027-01-01', '2027-03-31'),
+    row(4, 'A', '동명이인', 'P2', '테스터'),
+    row(5, 'B', '동명이인', 'P3', '프로그래머'),
+  ]
+  assert.deepEqual(roleCounts(rows), [
+    { role: 'PM', count: 0 }, { role: 'PL', count: 0 },
+    { role: '분석가', count: 0 }, { role: '설계자', count: 0 },
+    { role: '프로그래머', count: 2 }, { role: '테스터', count: 1 },
+  ])
+  assert.equal(headcount(rows), 2)
+  assert.ok(roleCounts([]).every(({ count }) => count === 0))
+})
+
 test('idle developers exclude anyone assigned today', () => {
   const developers = [{ employeeId: 'A' }, { employeeId: 'B' }, { employeeId: 'Z' }]
   assert.deepEqual(idleDevelopers(developers, [row(1, 'A', '가', 'P1', 'PM')]).map((item) => item.employeeId), ['B', 'Z'])
