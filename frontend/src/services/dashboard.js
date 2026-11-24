@@ -42,9 +42,10 @@ export function projectStaffing(projects, rows) {
 }
 
 export function roleCounts(rows) {
-  const counts = Object.fromEntries(ROLES.map((role) => [role, 0]))
-  for (const row of rows) counts[row.role] = (counts[row.role] || 0) + 1
-  return ROLES.map((role) => ({ role, count: counts[role] }))
+  // The same employee may hold this role in several projects or assignment periods.
+  const employeesByRole = new Map(ROLES.map((role) => [role, new Set()]))
+  for (const { role, employeeId } of rows) employeesByRole.get(role)?.add(employeeId)
+  return ROLES.map((role) => ({ role, count: employeesByRole.get(role).size }))
 }
 
 export const headcount = (rows) => new Set(rows.map((row) => row.employeeId)).size

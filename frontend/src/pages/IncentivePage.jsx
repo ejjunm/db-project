@@ -19,7 +19,10 @@ export default function IncentivePage({ user }) {
     const values = Object.fromEntries(new FormData(event.currentTarget))
     const failure = periodError(values.from, values.to)
     setError(failure)
-    if (!failure) setParams(values.from ? values : {})
+    if (!failure) {
+      setParams(values.from ? values : {})
+      if (values.from === from && values.to === to) report.reload()
+    }
   }
   return <section className="content-page">
     <PageHeader eyebrow="INCENTIVE" title="인센티브 기초자료" description="직원별 투입 이력, 총 경력과 평가 평균을 확인합니다. 지급액은 계산하지 않습니다." />
@@ -27,7 +30,7 @@ export default function IncentivePage({ user }) {
     <form className="panel filter-panel" onSubmit={submit} key={`${from}:${to}`}>
       <label>조회 시작일<input name="from" type="date" defaultValue={from} /></label>
       <label>조회 종료일<input name="to" type="date" defaultValue={to} /></label>
-      <div className="table-actions"><button className="button primary">조회</button><button className="button ghost" type="button" onClick={(event) => { event.currentTarget.form.reset(); setError(''); setParams({}) }}>전체 기간</button></div>
+      <div className="table-actions"><button className="button primary">조회</button><button className="button ghost" type="button" onClick={(event) => { event.currentTarget.form.reset(); setError(''); setParams({}); if (!from && !to) report.reload() }}>전체 기간</button></div>
     </form>
     <p className="help-text">두 날짜를 모두 비우면 전체 이력을 조회합니다. 기간과 겹치는 투입을 선택하며, 해당 프로젝트의 평가는 작성 날짜와 관계없이 집계합니다. 본인이 받은 평가는 표시하지 않습니다.</p>
     {!invalid && <RemoteState resource={report}>{report.data && <>

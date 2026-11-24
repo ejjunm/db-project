@@ -65,6 +65,7 @@ function ManagerDashboard({ user, today }) {
             {!staffing.length && <p className="panel empty-state">수행 중인 프로젝트가 없습니다.</p>}</div>
           <aside className="dash-side">
             <section className="panel side-panel"><h2>직무별 투입 인원</h2>
+              <p className="help-text">동일 직원은 직무별로 한 번만 집계합니다. 여러 직무를 맡으면 각 직무에 포함됩니다.</p>
               <ul className="bar-list">{roles.map(({ role, count }) => <li key={role}><span>{role}</span><div className="bar"><span style={{ width: `${(count / maxRole) * 100}%` }} /></div><strong>{count}</strong></li>)}</ul>
             </section>
             <section className="panel side-panel"><h2>종료 예정 투입 <small>30일 이내</small></h2>

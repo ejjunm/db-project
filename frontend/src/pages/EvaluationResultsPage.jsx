@@ -19,6 +19,8 @@ export default function EvaluationResultsPage({ user }) {
     event.preventDefault()
     const values = Object.fromEntries(new FormData(event.currentTarget))
     setParams(Object.fromEntries(Object.entries(values).filter(([, value]) => value !== '')))
+    // Changed filters load automatically; only refresh explicitly when the query is unchanged.
+    if (query(values) === query(filters)) results.reload()
   }
   return <section className="content-page">
     <PageHeader eyebrow="EVALUATION REPORT" title="평가 결과" description="직원 또는 프로젝트별 평가 내역과 유형별 평균을 확인합니다. 인사고과의 근거 자료로 활용됩니다." actions={<Link className="button ghost" to={`/evaluations/new${query({ projectId: filters.projectId })}`}>평가 작성</Link>} />

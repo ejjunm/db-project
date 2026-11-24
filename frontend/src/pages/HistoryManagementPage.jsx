@@ -26,7 +26,10 @@ export default function HistoryManagementPage() {
     const value = Object.fromEntries(new FormData(event.currentTarget))
     const failure = mode === 'date' ? historyDateError(value.date, todaySeoul()) : ''
     setError(failure)
-    if (!failure) setParams({ mode, ...value })
+    if (!failure) {
+      setParams({ mode, ...value })
+      if (mode === 'date' ? value.date === date : value.employeeId === employeeId) history.reload()
+    }
   }
   function changeMode(next) { setError(''); setParams(next === 'date' ? { mode: next, date: todaySeoul() } : {}) }
 

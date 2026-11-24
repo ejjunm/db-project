@@ -85,7 +85,9 @@ export default function PermissionManagementPage({ user }) {
   function search(event) {
     event.preventDefault()
     const values = Object.fromEntries(new FormData(event.currentTarget))
-    setFilters({ ...values, employeeName: values.employeeName.trim() }); setSelected('')
+    const next = { ...values, employeeName: values.employeeName.trim() }
+    setFilters(next); setSelected('')
+    if (query(next) === query(filters)) employees.reload()
   }
   return <section className="content-page">
     <PageHeader eyebrow="EMPLOYEES" title="직원 검색·권한" description="직원을 검색해 인사정보·경력·보유 기술을 확인하고, 권한과 재직 상태를 관리합니다." />
@@ -95,7 +97,7 @@ export default function PermissionManagementPage({ user }) {
       <label>기술등급<select name="techGrade" defaultValue={filters.techGrade || ''}><option value="">전체</option>{TECH_GRADES.map((grade) => <option key={grade}>{grade}</option>)}</select></label>
       <label>재직 상태<select name="status" defaultValue={filters.status || ''}><option value="">전체</option><option>재직</option><option>퇴직</option></select></label>
       <RemoteState resource={skills}><label>보유 기술<select name="skillId" defaultValue={filters.skillId || ''}><option value="">전체</option>{skills.data?.map((skill) => <option key={skill.skillId} value={skill.skillId}>{skill.skillName}</option>)}</select></label></RemoteState>
-      <div className="table-actions"><button className="button primary">검색</button><button type="button" className="button ghost" onClick={(event) => { event.currentTarget.form.reset(); setFilters({}); setSelected('') }}>초기화</button></div>
+      <div className="table-actions"><button className="button primary">검색</button><button type="button" className="button ghost" onClick={(event) => { event.currentTarget.form.reset(); setFilters({}); setSelected(''); if (!query(filters)) employees.reload() }}>초기화</button></div>
     </form>
     <div className="permission-layout"><RemoteState resource={employees}><section className="panel list-panel">
       <div className="list-panel-head"><h2>직원</h2><span>{employees.data?.length || 0}명</span></div>
