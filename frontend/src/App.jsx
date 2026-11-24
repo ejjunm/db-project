@@ -32,13 +32,19 @@ export default function App() {
   }, [])
   useEffect(() => {
     const expired = () => { setUser(null); setError('') }
+    // Picks up a role change made by another manager so the menus and routes match the server.
+    const denied = () => getSession().then(
+      (current) => setUser((previous) => previous && previous.authLevel === current.authLevel && previous.name === current.name ? previous : current),
+      () => {},
+    )
     window.addEventListener('session-expired', expired)
+    window.addEventListener('access-denied', denied)
     let active = true
     getSession().then(
       (current) => { if (active) { setUser(current); setLoading(false) } },
       (failure) => { if (active) { if (failure.status !== 401) setError(failure.message); setLoading(false) } },
     )
-    return () => { active = false; window.removeEventListener('session-expired', expired) }
+    return () => { active = false; window.removeEventListener('session-expired', expired); window.removeEventListener('access-denied', denied) }
   }, [])
   async function handleLogout() {
     try { await logout(); setUser(null) } catch (failure) {

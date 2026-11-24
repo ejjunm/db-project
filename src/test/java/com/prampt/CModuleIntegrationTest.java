@@ -35,7 +35,9 @@ class CModuleIntegrationTest {
     @Autowired EvaluationService evaluations;
     @Autowired java.time.Clock clock;
 
+    /** 세션 권한은 요청마다 DB 값으로 맞춰지므로(SessionRefreshInterceptor) DB 권한도 같이 바꾼다 */
     private MockHttpSession session(String id, String role) {
+        jdbc.update("UPDATE Employee SET AuthLevel = ? WHERE EmployeeID = ?", role, id);
         MockHttpSession s = new MockHttpSession();
         s.setAttribute(com.prampt.common.auth.LoginSession.KEY, new com.prampt.common.auth.SessionUser(id, "테스트", role)); return s;
     }

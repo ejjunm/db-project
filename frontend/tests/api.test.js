@@ -31,11 +31,14 @@ test('401 expires protected sessions but failed login does not dispatch expiry',
   assert.equal(expired, 1)
 })
 test('403/409 retain meaningful server error without expiring session', async () => {
-  globalThis.window = { dispatchEvent: () => assert.fail('must not expire session') }
+  const events = []
+  globalThis.window = { dispatchEvent: (event) => events.push(event.type) }
   for (const status of [403, 409]) {
     globalThis.fetch = async () => Response.json({ message: '등록 불가', code: 'DAR-006' }, { status })
     await assert.rejects(api('/projects'), (e) => e.status === status && e.code === 'DAR-006')
   }
+  // 403 only asks the app to re-read the role (it may have been changed by another manager).
+  assert.deepEqual(events, ['access-denied'])
 })
 test('network errors, aborts and non-JSON proxy responses are distinguished', async () => {
   globalThis.fetch = async () => { throw new TypeError('network') }

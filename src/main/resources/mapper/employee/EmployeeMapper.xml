@@ -33,6 +33,14 @@
      WHERE LoginID = #{loginId}
   </select>
 
+  <!-- 로그인 세션 확인 (A-공통1). 요청마다 PK로 1행을 읽어 권한 변경·퇴직을 바로 반영. 퇴직이면 행이 없음 -->
+  <select id="findActiveSessionUser" resultType="com.prampt.common.auth.SessionUser">
+    SELECT EmployeeID, EmployeeName, AuthLevel
+      FROM Employee
+     WHERE EmployeeID = #{employeeId}
+       AND EmploymentStatus = '재직'
+  </select>
+
   <!-- 메서드 #1. 개발 직군 + 재직이면 투입 가능 (DAR-008), 입사일자는 투입 시작일 검사용 (DAR-005) -->
   <select id="findAssignable" resultType="com.prampt.employee.dto.AssignableEmployee">
     SELECT EmployeeID,

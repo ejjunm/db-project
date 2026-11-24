@@ -4,6 +4,7 @@ import useResource from '../hooks/useResource'
 import RemoteState from '../components/RemoteState'
 import HistoryTable from '../components/HistoryTable'
 import PageHeader from '../components/PageHeader'
+import SearchSelect from '../components/SearchSelect'
 import { query } from '../services/api'
 import { todaySeoul } from '../services/domain'
 import { historyDateError } from '../services/reporting'
@@ -21,15 +22,20 @@ export default function HistoryManagementPage() {
     : employeeId ? `/history/employees/${employeeId}` : null
   const history = useResource(path)
 
+  // Only the date tab submits a form; the employee tab loads as soon as an employee is picked.
   function submit(event) {
     event.preventDefault()
     const value = Object.fromEntries(new FormData(event.currentTarget))
-    const failure = mode === 'date' ? historyDateError(value.date, todaySeoul()) : ''
+    const failure = historyDateError(value.date, todaySeoul())
     setError(failure)
     if (!failure) {
       setParams({ mode, ...value })
-      if (mode === 'date' ? value.date === date : value.employeeId === employeeId) history.reload()
+      if (value.date === date) history.reload()
     }
+  }
+  function pickEmployee(next) {
+    setError(''); setParams(next ? { employeeId: next } : {})
+    if (next && next === employeeId) history.reload()
   }
   function changeMode(next) { setError(''); setParams(next === 'date' ? { mode: next, date: todaySeoul() } : {}) }
 
@@ -41,19 +47,18 @@ export default function HistoryManagementPage() {
     </div>
     {(error || invalid) && <p className="form-message error" role="alert">{error || invalid}</p>}
     {mode === 'employee' ? <RemoteState resource={employees}>
-      <form className="panel filter-panel" onSubmit={submit} key={`employee:${employeeId}`}>
-        <label>직원<select name="employeeId" defaultValue={employeeId} required><option value="">직원을 선택해 주세요</option>
-          {employees.data?.map((employee) => <option key={employee.employeeId} value={employee.employeeId}>{employee.employeeName} · {employee.employeeId} · {employee.employmentStatus}</option>)}
-        </select></label><button className="button primary">조회</button>
-        <p className="help-text">퇴직 직원의 이력도 조회할 수 있습니다.</p>
-      </form>
+      <div className="panel filter-panel" key={`employee:${employeeId}`}>
+        <label>직원{employees.data && <SearchSelect items={employees.data} value={employeeId} onChange={pickEmployee}
+          getKey={(employee) => employee.employeeId} getLabel={(employee) => employee.employeeName} getDetail={(employee) => `${employee.jobGroup} · ${employee.employmentStatus}`} />}</label>
+        <p className="help-text">이름이나 직원번호를 입력해 고르면 바로 조회합니다. 퇴직 직원의 이력도 조회할 수 있습니다.</p>
+      </div>
     </RemoteState> : <form className="panel filter-panel" onSubmit={submit} key={`date:${date}`}>
       <label>조회 날짜<input name="date" type="date" defaultValue={date} max={todaySeoul()} required /></label><button className="button primary">조회</button>
       <p className="help-text">선택한 날짜에 투입 중인 직원입니다. 시작일과 종료일 당일을 포함합니다.</p>
     </form>}
     {path ? <RemoteState resource={history}>{history.data && <section className="panel table-panel">
-      <div className="panel-heading"><h2>{mode === 'date' ? `${date} 기준` : `${employeeId} 전체 이력`} · {history.data.length}건</h2></div>
-      <HistoryTable rows={history.data} />
-    </section>}</RemoteState> : !invalid && <p className="panel empty-state">직원을 선택한 뒤 조회해 주세요.</p>}
+      <div className="panel-heading"><h2>{mode === 'date' ? `${date} 기준` : `${employees.data?.find((employee) => employee.employeeId === employeeId)?.employeeName ?? employeeId} 전체 이력`} · {history.data.length}건</h2></div>
+      <HistoryTable rows={history.data} showEmployee={mode === 'date'} />
+    </section>}</RemoteState> : !invalid && <p className="panel empty-state">조회할 직원을 선택해 주세요.</p>}
   </section>
 }

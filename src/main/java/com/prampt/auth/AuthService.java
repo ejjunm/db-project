@@ -3,6 +3,7 @@ package com.prampt.auth;
 import com.prampt.auth.dto.SignupRequest;
 import com.prampt.common.BusinessException;
 import com.prampt.common.auth.SessionUser;
+import com.prampt.common.auth.SessionUserLookup;
 import com.prampt.common.code.CodeValues;
 import com.prampt.common.security.EmailPolicy;
 import com.prampt.common.security.RrnCipher;
@@ -10,6 +11,7 @@ import com.prampt.employee.EmployeeIdPolicy;
 import com.prampt.employee.EmployeeMapper;
 import com.prampt.employee.dto.LoginAccount;
 import java.util.Locale;
+import java.util.Optional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -17,10 +19,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** A-01 회원가입, A-02 이메일 중복 확인, A-03 로그인 */
+/** A-01 회원가입, A-02 이메일 중복 확인, A-03 로그인, 로그인 세션 최신화 */
 @Profile("oracle")
 @Service
-public class AuthService {
+public class AuthService implements SessionUserLookup {
     /** 없는 이메일로 로그인할 때도 bcrypt 비교를 한 번 해서, 응답 시간으로 가입 여부가 드러나지 않게 함 */
     private static final String DUMMY_HASH = "$2a$10$fgtkAlV0dTnx55d.18vgwe80Y96jMjhGFH7cVAMIozqZqDr2V3DMq";
 
@@ -77,6 +79,13 @@ public class AuthService {
             throw new BusinessException("SER-001", HttpStatus.FORBIDDEN, "퇴직 처리된 계정은 로그인할 수 없습니다.");
         }
         return new SessionUser(account.employeeId(), account.employeeName(), account.authLevel());
+    }
+
+    /** A-공통1. 로그인 뒤 권한 변경·퇴직을 요청마다 반영하기 위한 조회 (SessionRefreshInterceptor) */
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<SessionUser> findActive(String employeeId) {
+        return Optional.ofNullable(employeeMapper.findActiveSessionUser(employeeId));
     }
 
     /** ORA-00001 메시지의 제약조건 이름으로 무엇이 겹쳤는지 구분 */

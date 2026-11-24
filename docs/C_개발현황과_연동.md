@@ -4,7 +4,7 @@
 
 `origin/main`의 `cb3e9a4`를 `feature/hwiseong`에 반영한 후 C의 남은 4개 API를 추가했다. main에는 A 계정·직원·경력, B 프로젝트·투입, D Oracle DDL 및 React API 연결 코드가 이미 들어 있다.
 
-C 업무 HTTP API는 **16개**다. C-02·03은 분담표대로 SQL 시연이다. 이 구현은 PR #9로 main에 병합됐고(11-11), 2026-11-14에 `main` 0ff82ca 기준으로 Oracle Free 26ai(23.26.3)에서 C API 40개 검사를 통과했다. 동시성·총경력 경계·실행계획·화면 통합 결과는 `C_Oracle_검증결과.md`에 있다. 실행법은 `C_Swagger_직접테스트.md`를 참고한다.
+C 업무 HTTP API는 **17개**다(11-24 팀 요청으로 평가 삭제 추가). C-02·03은 분담표대로 SQL 시연이다. 이 구현은 PR #9로 main에 병합됐고(11-11), 2026-11-14에 `main` 0ff82ca 기준으로 Oracle Free 26ai(23.26.3)에서 C API 40개 검사를 통과했다. 동시성·총경력 경계·실행계획·화면 통합 결과는 `C_Oracle_검증결과.md`에 있다. 실행법은 `C_Swagger_직접테스트.md`를 참고한다.
 
 | 번호 | 메서드·경로 | 권한 | 성공 응답 |
 | --- | --- | --- | --- |
@@ -20,6 +20,7 @@ C 업무 HTTP API는 **16개**다. C-02·03은 분담표대로 SQL 시연이다.
 | C-12 | POST `/api/projects/{projectId}/evaluations` | 유형별 평가 권한 | 201 `{evaluationId}` |
 | C-13 | GET `/api/evaluations/me` | 로그인 | 200 본인이 작성·입력한 평가 배열(본인이 받은 평가 제외) |
 | C-14 | GET `/api/evaluations?employeeId=&projectId=&type=` | 경영진 | 200 `{averages, evaluations}` |
+| C-14 추가 | DELETE `/api/evaluations/{evaluationId}` | 경영진 | 204. 잘못 등록된 평가 삭제, 목록·평균에서 함께 빠짐. 본인이 받은 평가·없는 평가는 404 |
 | C-15 | GET `/api/history/me` | 로그인 | 200 본인 투입 이력 배열 (C-15~17 각 행에 프로젝트 실제 종료일 `projectActualEndDate` 포함) |
 | C-16 | GET `/api/history/employees/{employeeId}` | 경영진 | 200 투입 이력 배열(퇴직자 포함) |
 | C-17 | GET `/api/history/assignments?date=YYYY-MM-DD` | 경영진 | 200 지정일 투입 배열(과거·오늘) |
@@ -28,11 +29,11 @@ C 업무 HTTP API는 **16개**다. C-02·03은 분담표대로 SQL 시연이다.
 ## 공통 규칙
 
 - 성공 응답은 위 본문 그대로다. 오류는 `{code, message}`다. 입력 오류 400, 로그인 필요 401, 권한 부족 403, 대상 없음 404, 현재 상태·중복 충돌 409를 사용한다.
-- A의 `LoginSession` / `SessionUser`를 그대로 사용한다. 요청이나 브라우저 저장소의 직원번호·권한으로 인증하지 않는다. 기존 raw 세션 키 `employeeId` / `authLevel`은 사용하지 않는다.
+- A의 `LoginSession` / `SessionUser`를 그대로 사용한다. 세션 값은 요청마다 DB의 현재 권한·재직 상태로 맞춰진다(`SessionRefreshInterceptor`, 퇴직이면 세션 종료). 요청이나 브라우저 저장소의 직원번호·권한으로 인증하지 않는다. 기존 raw 세션 키 `employeeId` / `authLevel`은 사용하지 않는다.
 - 숫자 ID는 1~9999999999, 직원번호는 숫자 8자리, 프로젝트번호는 `P` + 숫자 7자리다. 선택 Query를 사용하지 않을 때는 생략한다.
 - 고객사명은 필수·최대 100자, 담당자명은 필수·최대 50자, 연락처는 선택·최대 100자다. 고객사명 중복은 409 `DAR-022`다. 담당자 수정은 이름·연락처만 바꾼다.
 - 기술 분류는 최신 DDL/코드 정의서의 `언어`, `프레임워크`, `DBMS`, `도구`, `기타`이며 DB에서는 필수다.
-- C-13·14·18은 경영진에게도 본인이 받은 평가를 노출하지 않는다(SER-007). 평균에서도 제외한다.
+- C-13·14·18은 경영진에게도 본인이 받은 평가를 노출하지 않는다(SER-007). 평균에서도 제외한다. 평가 삭제도 같은 이유로 본인이 받은 평가는 대상이 아니다.
 - C-17의 과거/오늘 판정은 A/B와 같은 `Clock`(Asia/Seoul)을 사용한다. 시작일·종료일 당일을 포함한다.
 
 ## C-10·11: 평가 화면의 선택 대상

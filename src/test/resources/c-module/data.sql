@@ -1,4 +1,6 @@
 INSERT INTO Employee(EmployeeID,EmployeeName,EmploymentStatus) VALUES ('20240001','관리자','재직'),('20240002','개발자','재직'),('20240003','퇴직자','퇴직'),('20240004','미투입','재직');
+-- 로그인 세션 권한은 요청마다 DB 값으로 맞춰지므로(SessionRefreshInterceptor) 테스트 경영진 계정도 DB에 경영진으로 둔다
+UPDATE Employee SET AuthLevel = '경영진' WHERE EmployeeID = '20240001';
 INSERT INTO Skill(SkillName,Category) VALUES ('Java','언어'),('Spring','프레임워크'),('Oracle','DBMS'),('Git','도구'),('업무분석','기타');
 INSERT INTO Customer(CustomerName) VALUES ('한빛금융'),('새롬물류');
 INSERT INTO CustomerContact(CustomerID,ContactName,ContactInfo) VALUES (1,'담당자','02-1000-1001');

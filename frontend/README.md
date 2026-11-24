@@ -43,7 +43,7 @@ All requests go to `/api` on the frontend origin and are proxied to the backend.
 | Profile, name/education edit, password change | GET/PATCH `/api/me`, PATCH `/api/me/password` |
 | Prior careers: list / add / edit / delete | GET/POST `/api/me/careers`, PUT/DELETE `/api/me/careers/{careerId}` |
 | Skills: catalog / add / remove owned skill | GET `/api/skills?category=`, POST `/api/me/skills`, DELETE `/api/me/skills/{skillId}`; owned skills in GET `/api/me` |
-| Projects, filters, status counts | GET `/api/projects` |
+| Projects, filters (keyword matches project name or number), status counts | GET `/api/projects?status=&customerId=&keyword=` |
 | Project creation / detail / edit / cancellation before start | POST `/api/projects`, GET/PUT/DELETE `/api/projects/{projectId}` |
 | Project suspension / change suspension date / cancel suspension | POST/PATCH/DELETE `/api/projects/{projectId}/suspension` |
 | Customer selector and customer administration | GET/POST `/api/customers`, PUT `/api/customers/{customerId}` |
@@ -55,7 +55,7 @@ All requests go to `/api` on the frontend origin and are proxied to the backend.
 | Employee search / full details / HR and two-level role management | GET `/api/employees`, GET `/api/employees/{employeeId}`, PATCH `/api/employees/{employeeId}/hr`, PATCH `/api/employees/{employeeId}/auth-level` |
 | Manager password reset / retirement or restoration | POST `/api/employees/{employeeId}/password-reset`, PATCH `/api/employees/{employeeId}/status` |
 | Evaluation creation: participants / customer contacts / submit | GET `/api/projects/{projectId}/members`, GET `/api/projects/{projectId}/customer-contacts`, POST `/api/projects/{projectId}/evaluations` |
-| Manager evaluation results and averages, CSV of the listed evaluations | GET `/api/evaluations?employeeId=&projectId=&type=` |
+| Manager evaluation results and averages, CSV of the listed evaluations, deleting a wrongly entered evaluation | GET `/api/evaluations?employeeId=&projectId=&type=`, DELETE `/api/evaluations/{evaluationId}` |
 | Manager employee history / assignments on a date | GET `/api/history/employees/{employeeId}`, GET `/api/history/assignments?date=` |
 | Incentive source report and its CSV download | GET `/api/history/incentive?from=&to=` |
 
@@ -63,7 +63,7 @@ Signup sends an email in `loginId`, an issued eight-digit `employeeId`, `employe
 
 Project IDs and current headcounts come from the server. Status codes are translated into Korean labels. Assignment checks allow separate periods for the same employee/role, reject overlapping inclusive dates and another PM, and respect hire dates and the project's actual end date. Server checks remain authoritative, including concurrent changes and 409 responses.
 
-Manager-only screens derive from the server's `authLevel`. The server independently checks each API. A protected 401 returns to login, while 403/409 show server errors. Password recovery directs the employee to management; it does not pretend to send an email. Retirement preserves records instead of deleting an employee.
+Manager-only screens derive from the server's `authLevel`. The server independently checks each API. A protected 401 returns to login, while 403/409 show server errors. The server re-reads the role and employment status on every request, so a 403 also makes the app reload `/api/me`; if another manager lowered this user's role, manager menus disappear without logging out. A retired user's next request returns 401. Password recovery directs the employee to management; it does not pretend to send an email. Retirement preserves records instead of deleting an employee.
 
 ## Where to find the new functions
 
@@ -73,17 +73,17 @@ Manager-only screens derive from the server's `authLevel`. The server independen
 | 직원·권한 관리 (`/admin/permissions`) | Filter by name, job group, grade, employment status and skill; select an employee to see full details and edit HR data |
 | 고객사·담당자 (`/customers`) | Create/select/rename a customer; manage their contacts |
 | 프로젝트 상세 (`/projects/{projectId}`) | Edit project, manage suspension, open assignment/evaluation screens |
-| 인력 배정 (`/projects/{projectId}/assignments`) | Add/cancel assignments and edit their dates |
-| 평가 작성 (`/evaluations/new`) | Select a project from personal history or enter its ID; choose target and scores |
-| 평가 결과 (`/evaluations/results`) | Manager filters by employee, project, type; sees averages and individual entries |
-| 직원 투입 이력 (`/admin/history`) | Manager selects an employee (including retired employees) or a past/today date |
-| 인센티브 기초자료 (`/admin/incentive`) | Manager views assignments, total career and project/type averages by optional date range |
+| 인력 배정 (`/projects/{projectId}/assignments`) | Add/cancel assignments and edit their dates; find the employee by typing a name or number (optionally narrowed by skill) |
+| 평가 작성 (`/evaluations/new`) | Pick one of my projects (not-yet-open ones are shown disabled with their opening date); choose target and scores |
+| 평가 결과 (`/evaluations/results`) | Manager searches an employee and/or project by typing; once an employee is picked only that employee's projects are offered; sees averages and individual entries; deletes a wrongly entered evaluation |
+| 직원 투입 이력 (`/admin/history`) | Manager searches an employee by name or number (including retired employees; picking one loads the history) or a past/today date |
+| 인센티브 기초자료 (`/admin/incentive`) | Manager picks the payout period (or a shortcut: this year, half-years, last year, all), then searches/sorts a one-row-per-employee summary (projects, evaluation count, count-weighted averages) and expands a row for assignments and project/type averages; CSV exports everyone |
 
-Evaluation registration is available to ordinary employees too. Membership and PM status come from the project's `/members` response, not the global management role. Ordinary employees use `/history/me` for project suggestions; this flow does not call the manager-only project list/detail or employee list. Only a project PM can request customer contacts and enter customer evaluations. Employee self-evaluation is blocked; PM entry of a customer's evaluation of the PM is allowed, but the received result remains hidden. Evaluation identity/date are set by the server, never submitted by the form. The backend remains authoritative for project completion, active employment and duplicates.
+Evaluation registration is available to ordinary employees too. Membership and PM status come from the project's `/members` response, not the global management role. Employees pick from their own projects in `/history/me` (only participants can evaluate, so a project number from elsewhere is not accepted); this flow does not call the manager-only project list/detail or employee list. Only a project PM can request customer contacts and enter customer evaluations. Employee self-evaluation is blocked; PM entry of a customer's evaluation of the PM is allowed, but the received result remains hidden. Evaluation identity/date are set by the server, never submitted by the form. The backend remains authoritative for project completion, active employment and duplicates.
 
 Suspending a project deletes future assignments and shortens overlapping assignments. The confirmation explains that changing/cancelling suspension does not automatically restore them. Once evaluations exist, project dates and suspension are locked; existing customer evaluations can also prevent changing the customer. For started assignments, only the end date is editable.
 
-HR forms submit changed fields only. A masked resident number is never resent as a replacement; a blank replacement field keeps the current value. Career dates must precede the hire date and cannot overlap. Incentive date filters select overlapping assignments (inclusive), not evaluation dates; both dates are required together or both are omitted. Reports exclude the viewer's received evaluations, including averages.
+HR forms submit changed fields only. A masked resident number is never resent as a replacement. The resident number input appears only after ticking "주민등록번호 정정", because it is meant only for correcting a number mistyped at signup (SFR-002-04). Career dates must precede the hire date and cannot overlap. Incentive date filters select overlapping assignments (inclusive), not evaluation dates; both dates are required together or both are omitted. Reports exclude the viewer's received evaluations, including averages.
 
 ## Verification
 

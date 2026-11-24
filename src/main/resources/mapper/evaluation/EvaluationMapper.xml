@@ -21,6 +21,11 @@
       #{evaluatorContactId,jdbcType=NUMERIC}, #{inputByEmployeeId,jdbcType=VARCHAR},
       #{workScore}, #{workComment,jdbcType=VARCHAR}, #{commScore}, #{commComment,jdbcType=VARCHAR}, #{evaluationDate,jdbcType=DATE})
   </insert>
+  <!-- 경영진 삭제. 결과 조회와 같이 본인이 받은 평가는 대상에서 뺀다 (PK 조회 1행) -->
+  <delete id="deleteById">
+    DELETE FROM Evaluation
+     WHERE EvaluationID = #{evaluationId} AND EvaluateeEmployeeID != #{viewerId}
+  </delete>
   <sql id="detailRows">
     SELECT v.EvaluationID AS evaluationId, v.ProjectID AS projectId, p.ProjectName AS projectName,
            v.EvaluationType AS evaluationType, v.EvaluateeEmployeeID AS evaluateeEmployeeId,
