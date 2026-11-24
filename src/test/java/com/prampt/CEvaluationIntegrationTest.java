@@ -293,6 +293,37 @@ class CEvaluationIntegrationTest {
                 .andExpect(status().isNoContent());
     }
 
+    @Test void managerCanDeleteWrongEvaluationAndItLeavesListAndAverages() throws Exception {
+        register(pm(), input("PM", "20240002", null)).andExpect(status().isCreated());
+        long id = jdbc.queryForObject("SELECT EvaluationID FROM Evaluation WHERE ProjectID=? AND EvaluationType='PM'", Long.class, PROJECT);
+        String results = "/api/evaluations?employeeId=20240002&projectId=" + PROJECT;
+        mvc.perform(get(results).session(pm())).andExpect(jsonPath("$.evaluations", hasSize(1)))
+                .andExpect(jsonPath("$.averages[0].evaluationCount").value(1));
+
+        mvc.perform(delete("/api/evaluations/" + id)).andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/evaluations/" + id).session(peer())).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/evaluations/" + id).session(pm())).andExpect(status().isNoContent());
+        mvc.perform(get(results).session(pm())).andExpect(content().json("{\"averages\":[],\"evaluations\":[]}"));
+        mvc.perform(delete("/api/evaluations/" + id).session(pm())).andExpect(status().isNotFound());
+        // 지운 뒤에는 같은 평가를 다시 등록할 수 있음
+        register(pm(), input("PM", "20240002", null)).andExpect(status().isCreated());
+    }
+
+    @Test void managerCannotDeleteEvaluationTheyReceived() throws Exception {
+        register(peer(), input("동료", "20240001", null)).andExpect(status().isCreated());
+        long id = jdbc.queryForObject("SELECT EvaluationID FROM Evaluation WHERE ProjectID=? AND EvaluationType='동료'", Long.class, PROJECT);
+        mvc.perform(delete("/api/evaluations/" + id).session(pm())).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM Evaluation WHERE EvaluationID=?", Integer.class, id)).isOne();
+    }
+
+    @Test void projectSearchMatchesNameOrNumber() throws Exception {
+        for (String keyword : List.of("P2026003", "p2026003", "2026003", "추가 완료"))
+            mvc.perform(get("/api/projects").param("keyword", keyword).session(pm())).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.projects[*].projectId", contains(PROJECT)));
+        mvc.perform(get("/api/projects").param("keyword", "P2026").session(pm()))
+                .andExpect(jsonPath("$.projects", hasSize(3)));
+    }
+
     @Test void latestSkillCategoryIsAvailableAndDbRequiresCategory() throws Exception {
         mvc.perform(get("/api/skills?category=기타").session(peer())).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].skillName").value("업무분석"));

@@ -6,6 +6,30 @@ export function periodError(from, to) {
   return ''
 }
 
+// Period shortcuts for the incentive report, based on today's year.
+export function incentivePresets(today) {
+  const year = Number(today.slice(0, 4))
+  const range = (y, from, to) => ({ from: `${y}-${from}`, to: `${y}-${to}` })
+  return [
+    ['올해', range(year, '01-01', '12-31')], ['올해 상반기', range(year, '01-01', '06-30')], ['올해 하반기', range(year, '07-01', '12-31')],
+    ['작년', range(year - 1, '01-01', '12-31')], ['전체 기간', { from: '', to: '' }],
+  ]
+}
+
+// One summary row per employee. Averages are weighted by evaluation count, so they equal
+// the mean over every evaluation the employee received in those projects.
+export function incentiveSummary(employee) {
+  const count = employee.evaluationAverages.reduce((sum, average) => sum + average.evaluationCount, 0)
+  const weighted = (key) => count ? employee.evaluationAverages.reduce((sum, average) => sum + Number(average[key]) * average.evaluationCount, 0) / count : null
+  return {
+    employee,
+    projectCount: new Set(employee.assignments.map((assignment) => assignment.projectId)).size,
+    evaluationCount: count,
+    workAverage: weighted('workScoreAverage'),
+    commAverage: weighted('commScoreAverage'),
+  }
+}
+
 export function historyDateError(date, today) {
   if (!date) return '조회 날짜를 선택해 주세요.'
   if (date > today) return '오늘 또는 과거 날짜만 조회할 수 있습니다.'

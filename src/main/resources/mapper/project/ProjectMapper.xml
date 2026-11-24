@@ -57,8 +57,10 @@
       <if test="cond.customerId != null">
         AND p.CustomerID = #{cond.customerId}
       </if>
+      <!-- 검색어는 프로젝트명 또는 프로젝트 번호의 일부. 번호는 대문자 P로 저장하므로 검색어도 대문자로 비교 -->
       <if test="cond.keyword != null and cond.keyword != ''">
-        AND p.ProjectName LIKE '%' || #{cond.keyword} || '%'
+        AND (p.ProjectName LIKE '%' || #{cond.keyword} || '%'
+             OR p.ProjectID LIKE '%' || UPPER(#{cond.keyword}) || '%')
       </if>
     </where>
      ORDER BY p.StartDate DESC, p.ProjectID

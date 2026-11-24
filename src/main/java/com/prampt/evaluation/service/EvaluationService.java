@@ -32,6 +32,12 @@ public class EvaluationService {
                 mapper.results(employeeId, projectId, type, viewerId));
     }
 
+    /** 경영진의 평가 삭제. 조회에서 숨기는 본인 평가(SER-007)는 삭제 대상에서도 빼고, 없으면 404 */
+    @Transactional
+    public void delete(long evaluationId, String viewerId) {
+        if (mapper.deleteById(evaluationId, viewerId) == 0) throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+
     /** B 담당의 프로젝트 변경 검증에서 호출하는 내부 메서드. 외부 API로 공개하지 않는다. */
     public boolean existsByProject(String projectId) {
         if (projectId == null || !projectId.matches("P[0-9]{7}"))

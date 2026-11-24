@@ -13,13 +13,15 @@ function EmployeeEditor({ employeeId, user, onChanged }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [temporary, setTemporary] = useState('')
+  // RRN is only corrected when it was mistyped at signup (SFR-002-04), so its input stays hidden until asked for.
+  const [fixRrn, setFixRrn] = useState(false)
   async function change(suffix, body, message) {
     if (busy) return
     setError(''); setNotice(''); setTemporary(''); setBusy(true)
     try {
       const result = await api(`/employees/${employeeId}/${suffix}`, { method: suffix === 'password-reset' ? 'POST' : 'PATCH', ...(body ? { body } : {}) })
       if (result?.tempPassword) setTemporary(result.tempPassword)
-      setNotice(message); employee.reload(); onChanged()
+      setNotice(message); setFixRrn(false); employee.reload(); onChanged()
     } catch (failure) { setError(failure.message) } finally { setBusy(false) }
   }
   function saveHr(event) {
@@ -30,7 +32,7 @@ function EmployeeEditor({ employeeId, user, onChanged }) {
     if (body.hireDate && employee.data.careers.some((career) => career.endDate >= body.hireDate)) {
       setError('입사일은 모든 입사 전 경력의 종료일보다 뒤여야 합니다.'); setNotice(''); return
     }
-    if (window.confirm('이 직원의 인사정보를 저장하시겠습니까?')) change('hr', body, '인사정보를 저장했습니다.')
+    if (window.confirm(body.rrn ? '주민등록번호를 정정하고 인사정보를 저장하시겠습니까?' : '이 직원의 인사정보를 저장하시겠습니까?')) change('hr', body, '인사정보를 저장했습니다.')
   }
   const e = employee.data
   const self = employeeId === user.employeeId
@@ -53,15 +55,16 @@ function EmployeeEditor({ employeeId, user, onChanged }) {
         <section className="editor-section"><h3>보유 기술</h3>{e.skills.length ? <ul className="skill-list">{e.skills.map((skill) => <li key={skill.skillId}>{skill.skillName} · {skill.category}</li>)}</ul> : <p className="help-text">등록된 기술이 없습니다.</p>}</section>
         <section className="editor-section"><h3>입사 전 경력</h3>{e.careers.map((career) => <article className="record-card" key={career.careerId}><h4>{career.companyName}</h4><p>{career.startDate} ~ {career.endDate} · {career.roleDescription || '직무 미입력'}</p><p className="wrap-cell">{career.workDescription}</p></article>)}{!e.careers.length && <p className="help-text">등록된 경력이 없습니다.</p>}</section>
         <div className="editor-forms">
-          <form className="editor-section" key={`${e.hireDate}:${e.techGrade}:${e.jobGroup}`} onSubmit={saveHr}><h3>인사정보 수정</h3>
+          <form className="editor-section" key={`${e.hireDate}:${e.techGrade}:${e.jobGroup}:${e.rrn}`} onSubmit={saveHr}><h3>인사정보 수정</h3>
             <fieldset disabled={busy}>
               <div className="form-grid">
                 <label className="field">기술등급<select name="techGrade" defaultValue={e.techGrade || ''}><option value="" disabled>등급 미정</option>{TECH_GRADES.map((grade) => <option key={grade}>{grade}</option>)}</select></label>
                 <label className="field">직군<select name="jobGroup" defaultValue={e.jobGroup} required>{JOB_GROUPS.map((group) => <option key={group}>{group}</option>)}</select></label>
                 <label className="field">입사일<input name="hireDate" type="date" defaultValue={e.hireDate} required /></label>
-                <label className="field">새 주민등록번호<input name="rrn" autoComplete="off" inputMode="numeric" pattern="[0-9]{6}-?[0-9]{7}" maxLength={14} placeholder="변경할 때만 입력" /></label>
               </div>
-              <p className="help-text">주민등록번호를 비워 두면 기존 값을 유지합니다. 입사일·직군 변경은 기존 경력 및 투입 이력에 따라 제한될 수 있습니다.</p>
+              <label className="check-field"><input type="checkbox" checked={fixRrn} onChange={(event) => setFixRrn(event.target.checked)} />주민등록번호 정정 <span>가입 때 잘못 입력한 경우에만</span></label>
+              {fixRrn && <label className="field">정정할 주민등록번호 (현재 {e.rrn})<input name="rrn" autoComplete="off" inputMode="numeric" pattern="[0-9]{6}-?[0-9]{7}" maxLength={14} placeholder="000000-0000000" required autoFocus /></label>}
+              <p className="help-text">입사일·직군 변경은 기존 경력 및 투입 이력에 따라 제한될 수 있습니다.</p>
               <div className="form-actions"><button className="button primary">인사정보 저장</button></div>
             </fieldset>
           </form>

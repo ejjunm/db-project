@@ -72,14 +72,24 @@ SELECT Status, COUNT(*) AS ProjectCount
  ORDER BY Status;
 
 PROMPT
-PROMPT [B-01] 검색 조건 예: 수행 중 + 고객사 + 키워드 (매퍼에서는 <where><if>로 동적 조립)
+PROMPT [B-01] 검색 조건 예: 수행 중 + 고객사 + 검색어(프로젝트명 또는 번호) (매퍼에서는 <where><if>로 동적 조립)
 PROMPT 기대: P2026001, P2026004 총 2건
 
 SELECT p.ProjectID, p.ProjectName
   FROM Project p
  WHERE TO_DATE(:today, 'YYYY-MM-DD') BETWEEN p.StartDate AND NVL(p.SuspendDate, p.EndDate)
    AND p.CustomerID = (SELECT CustomerID FROM Customer WHERE CustomerName = '새롬물류')
-   AND p.ProjectName LIKE '%' || '물류' || '%';
+   AND (p.ProjectName LIKE '%' || '물류' || '%'
+        OR p.ProjectID LIKE '%' || UPPER('물류') || '%');
+
+PROMPT
+PROMPT [B-01] 프로젝트 번호로 검색 (이름을 몰라도 번호 일부로 찾기)
+PROMPT 기대: P2026003 1건
+
+SELECT p.ProjectID, p.ProjectName
+  FROM Project p
+ WHERE p.ProjectName LIKE '%' || 'p2026003' || '%'
+    OR p.ProjectID LIKE '%' || UPPER('p2026003') || '%';
 
 
 -- ============================================================

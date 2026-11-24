@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluationCsv, historyDateError, incentiveCsv, periodError, toCsv } from '../src/services/reporting.js'
+import { evaluationCsv, historyDateError, incentiveCsv, incentivePresets, incentiveSummary, periodError, toCsv } from '../src/services/reporting.js'
 
 test('incentive range accepts all history and inclusive same-day range; rejects partial and reversed ranges', () => {
   assert.equal(periodError('', ''), '')
@@ -40,4 +40,28 @@ test('incentive csv has one row per assignment and puts project averages on the 
 test('evaluation csv uses readable type names', () => {
   const lines = evaluationCsv([{ evaluationId: 3, projectId: 'P2026002', projectName: '금융', evaluationType: '동료', evaluateeEmployeeId: '20250001', evaluateeEmployeeName: '이지수', workScore: 4, workComment: null, commScore: 5, commComment: '좋음', evaluationDate: '2026-07-10' }]).split('\r\n')
   assert.equal(lines[1], '3,P2026002,금융,동료평가,20250001,이지수,4,,5,좋음,2026-07-10')
+})
+
+test('incentive presets follow the current year and include the whole history', () => {
+  const presets = Object.fromEntries(incentivePresets('2026-11-24'))
+  assert.deepEqual(presets['올해 하반기'], { from: '2026-07-01', to: '2026-12-31' })
+  assert.deepEqual(presets['작년'], { from: '2025-01-01', to: '2025-12-31' })
+  assert.deepEqual(presets['전체 기간'], { from: '', to: '' })
+  for (const [, range] of incentivePresets('2026-11-24')) assert.equal(periodError(range.from, range.to), '')
+})
+test('incentive summary weights averages by evaluation count and counts each project once', () => {
+  const row = incentiveSummary({
+    assignments: [{ projectId: 'P1' }, { projectId: 'P1' }, { projectId: 'P2' }],
+    evaluationAverages: [
+      { projectId: 'P1', evaluationType: 'PM', evaluationCount: 1, workScoreAverage: 5, commScoreAverage: 3 },
+      { projectId: 'P2', evaluationType: '동료', evaluationCount: 3, workScoreAverage: '3.00', commScoreAverage: '5.00' },
+    ],
+  })
+  assert.equal(row.projectCount, 2)
+  assert.equal(row.evaluationCount, 4)
+  assert.equal(row.workAverage, 3.5)
+  assert.equal(row.commAverage, 4.5)
+  const none = incentiveSummary({ assignments: [], evaluationAverages: [] })
+  assert.equal(none.workAverage, null)
+  assert.equal(none.evaluationCount, 0)
 })

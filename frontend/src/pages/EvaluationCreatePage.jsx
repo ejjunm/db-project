@@ -31,7 +31,7 @@ function EvaluationForm({ projectId, members, user, written }) {
     if (customer && !contacts.data?.some((contact) => contact.contactId === body.evaluatorContactId)) {
       setError('프로젝트 발주처의 담당자를 선택해 주세요.'); return
     }
-    if (!window.confirm('평가를 등록하시겠습니까? 등록한 평가는 화면에서 수정하거나 삭제할 수 없습니다.')) return
+    if (!window.confirm('평가를 등록하시겠습니까? 등록한 평가는 수정할 수 없고, 잘못 등록했다면 경영진이 평가 결과 화면에서 삭제해야 합니다.')) return
     setBusy(true)
     try {
       await api(`/projects/${encodeURIComponent(projectId)}/evaluations`, { method: 'POST', body })
@@ -89,25 +89,25 @@ export default function EvaluationCreatePage({ user }) {
   const projectId = params.get('projectId') || ''
   const history = useResource('/history/me')
   const projects = evaluationProjects(history.data || [], todaySeoul())
-  const pending = projects.find((project) => project.projectId === projectId && !project.open)
-  const validProject = /^P[0-9]{7}$/.test(projectId)
-  function selectProject(event) {
-    event.preventDefault()
-    const value = new FormData(event.currentTarget).get('projectId').trim()
-    setParams(value ? { projectId: value } : {})
-  }
+  // Only participants can evaluate, so the choices are my own projects; a project number in the URL
+  // (e.g. from a project detail page) is accepted only when it is one of them.
+  const chosen = projects.find((project) => project.projectId === projectId)
   return <section className="content-page narrow-page">
     <PageHeader eyebrow="EVALUATION" title="평가 작성" description="참여한 프로젝트의 구성원을 업무 수행과 의사소통 두 항목으로 평가합니다." actions={<Link className="button ghost" to="/evaluations/me">내가 작성한 평가</Link>} />
-    <form className="panel form-panel" onSubmit={selectProject} key={`selector:${projectId}`}>
-      <h2>1. 프로젝트 선택</h2><label className="field">프로젝트 번호<input name="projectId" list="evaluation-project-options" defaultValue={projectId} pattern="P[0-9]{7}" maxLength={8} placeholder="P2026001" required /></label>
-      <datalist id="evaluation-project-options">{projects.map((project) => <option key={project.projectId} value={project.projectId}>{project.projectName} · {project.open ? '평가 가능' : `${evaluationOpenDate(project.actualEndDate)}부터 평가`}</option>)}</datalist>
-      <p className="help-text">내 참여 이력의 프로젝트를 선택하거나 프로젝트 번호를 입력해 주세요. 실제 종료일이 지난 프로젝트만 평가할 수 있습니다.</p>
-      <RemoteState resource={history}>{history.data?.length === 0 && <p className="help-text">조회된 투입 이력이 없습니다. 프로젝트 번호를 알고 있다면 직접 입력할 수 있습니다.</p>}</RemoteState>
-      <div className="form-actions"><button className="button primary">참여자 조회</button></div>
-    </form>
-    {projectId && !validProject && <p className="form-message error" role="alert">프로젝트 번호는 P와 숫자 7자리로 입력해 주세요.</p>}
-    {validProject && !history.loading && (pending
-      ? <p className="form-message" role="status">{pending.projectName}({pending.projectId})는 실제 종료일이 {pending.actualEndDate}이라 {evaluationOpenDate(pending.actualEndDate)}부터 평가할 수 있습니다.</p>
-      : <ProjectEvaluation key={`evaluation:${projectId}`} projectId={projectId} user={user} />)}
+    <section className="panel form-panel">
+      <h2>1. 프로젝트 선택</h2>
+      <p className="help-text">내가 참여한 프로젝트입니다. 실제 종료일 다음 날부터 평가할 수 있습니다.</p>
+      <RemoteState resource={history}>{history.data && (projects.length
+        ? <div className="project-choices">{projects.map((project) => <button key={project.projectId} type="button" disabled={!project.open}
+          className={`project-choice ${project.projectId === projectId ? 'selected' : ''}`} onClick={() => setParams({ projectId: project.projectId })}>
+          <strong>{project.projectName}</strong><span>{project.projectId} · {project.open ? '평가 가능' : `${evaluationOpenDate(project.actualEndDate)}부터 평가`}</span>
+        </button>)}</div>
+        : <p className="empty-state">참여한 프로젝트가 없습니다. 프로젝트에 투입된 뒤 평가할 수 있습니다.</p>)}</RemoteState>
+    </section>
+    {projectId && history.data && (!chosen
+      ? <p className="form-message" role="status">{projectId}는 내가 참여한 프로젝트가 아닙니다. 평가는 그 프로젝트의 참여자만 작성할 수 있습니다.</p>
+      : !chosen.open
+        ? <p className="form-message" role="status">{chosen.projectName}({chosen.projectId})는 실제 종료일이 {chosen.actualEndDate}이라 {evaluationOpenDate(chosen.actualEndDate)}부터 평가할 수 있습니다.</p>
+        : <ProjectEvaluation key={`evaluation:${projectId}`} projectId={projectId} user={user} />)}
   </section>
 }

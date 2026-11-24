@@ -5,6 +5,7 @@ import RemoteState from '../components/RemoteState'
 import AssignmentsTable from '../components/AssignmentsTable'
 import AssignmentPeriodEditor from '../components/AssignmentPeriodEditor'
 import PageHeader from '../components/PageHeader'
+import SearchSelect from '../components/SearchSelect'
 import { api, query } from '../services/api'
 import { staffingLabel } from '../services/dashboard'
 import { assignmentError, ROLES, todaySeoul } from '../services/domain'
@@ -71,7 +72,10 @@ export default function ProjectAssignmentsPage() {
         <fieldset disabled={busy || !employees.data?.length}>
           <label className="field">보유 기술로 찾기<select value={skillId} onChange={(event) => { setSkillId(event.target.value); setEmployeeId('') }}><option value="">전체 기술</option>{skills.data?.map((skill) => <option key={skill.skillId} value={skill.skillId}>{skill.skillName} · {skill.category}</option>)}</select></label>
           {skillId && skilled.data && !choices.length && <p className="help-text">이 기술을 가진 재직 개발자가 없습니다.</p>}
-          <label className="field">직원<select name="employeeId" value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} required><option value="">{skillId && !skilled.data ? '기술 보유자 조회 중…' : '직원을 선택해 주세요'}</option>{choices.map((item) => <option key={item.employeeId} value={item.employeeId}>{item.employeeName} · {item.employeeId} · {item.techGrade || '등급 미정'}{current.data ? ` · ${staffingLabel(item, current.data, projectId, today)}` : ''}</option>)}</select></label>
+          <label className="field">직원 ({choices.length}명)<SearchSelect key={skillId} name="employeeId" items={choices} value={employeeId} onChange={setEmployeeId}
+            placeholder={skillId && !skilled.data ? '기술 보유자 조회 중…' : '이름 또는 직원번호로 검색'}
+            getKey={(item) => item.employeeId} getLabel={(item) => item.employeeName}
+            getDetail={(item) => `${item.techGrade || '등급 미정'}${current.data ? ` · ${staffingLabel(item, current.data, projectId, today)}` : ''}`} /></label>
           <label className="field">직무<select name="role" defaultValue="" required><option value="" disabled>직무 선택</option>{ROLES.map((role) => <option key={role}>{role}</option>)}</select></label>
           <div className="form-grid"><label className="field">투입 시작일<input name="assignStartDate" type="date" required min={employee?.hireDate > p.startDate ? employee.hireDate : p.startDate} max={p.actualEndDate} /></label>
           <label className="field">투입 종료일<input name="assignEndDate" type="date" required min={p.startDate} max={p.actualEndDate} /></label></div>
