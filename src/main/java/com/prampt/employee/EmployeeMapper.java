@@ -1,5 +1,6 @@
 package com.prampt.employee;
 
+import com.prampt.common.auth.SessionUser;
 import com.prampt.employee.dto.*;
 import java.time.LocalDate;
 import java.util.List;
@@ -23,6 +24,8 @@ public interface EmployeeMapper {
 
     // A-03 로그인
     LoginAccount findLoginAccount(@Param("loginId") String loginId);
+    // 로그인 세션 확인 (A-공통1). 퇴직했거나 없는 직원이면 null
+    SessionUser findActiveSessionUser(@Param("employeeId") String employeeId);
 
     // 서로 호출하는 메서드 #1 (B-10 투입 등록), #9 (C-12 평가 등록)
     AssignableEmployee findAssignable(@Param("employeeId") String employeeId);

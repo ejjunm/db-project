@@ -7,6 +7,7 @@ CREATE TABLE Employee (
  EmploymentStatus VARCHAR(10) NOT NULL CHECK (EmploymentStatus IN ('재직','퇴직')),
  HireDate DATE DEFAULT DATE '2024-01-01' NOT NULL,
  JobGroup VARCHAR(10) DEFAULT '개발' NOT NULL, Password VARCHAR(255) DEFAULT 'test-only' NOT NULL,
+ AuthLevel VARCHAR(10) DEFAULT '일반직원' NOT NULL,
  UpdatedAt DATE DEFAULT CURRENT_DATE NOT NULL
 );
 CREATE TABLE Career (

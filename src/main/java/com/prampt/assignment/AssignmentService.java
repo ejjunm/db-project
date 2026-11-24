@@ -89,8 +89,12 @@ public class AssignmentService {
         if (started && !assignment.assignStartDate().equals(request.assignStartDate())) {
             throw conflict("DAR-018", "이미 시작된 투입은 시작일을 바꿀 수 없습니다.");
         }
-        checkWithinProject(project, findEmployee(assignment.employeeId()),
-            request.assignStartDate(), request.assignEndDate());
+        AssignableEmployee employee = findEmployee(assignment.employeeId());
+        // DAR-008: 퇴직했거나 개발 직군이 아니게 된 직원은 새 투입을 못 받으므로 기존 투입도 늘릴 수 없음 (줄이는 것은 허용)
+        if (!employee.assignable() && request.assignEndDate().isAfter(assignment.assignEndDate())) {
+            throw conflict("DAR-008", "퇴직했거나 개발 직군이 아닌 직원은 투입 종료일을 늘릴 수 없습니다.");
+        }
+        checkWithinProject(project, employee, request.assignStartDate(), request.assignEndDate());
         // 직무와 직원이 그대로라 PM 중복은 생기지 않으므로 겹침만 검사
         checkRules(assignment.employeeId(), assignment.projectId(), assignment.role(),
             request.assignStartDate(), request.assignEndDate(), assignmentId, false);

@@ -48,7 +48,9 @@ class CEvaluationIntegrationTest {
     @Autowired ObjectMapper json;
     private static final String PROJECT = "P2026003";
 
+    /** 세션 권한은 요청마다 DB 값으로 맞춰지므로(SessionRefreshInterceptor) DB 권한도 같이 바꾼다 */
     private MockHttpSession user(String id, String role) {
+        jdbc.update("UPDATE Employee SET AuthLevel = ? WHERE EmployeeID = ?", role, id);
         var session = new MockHttpSession();
         session.setAttribute(LoginSession.KEY, new SessionUser(id, "테스트", role));
         return session;
@@ -142,7 +144,8 @@ class CEvaluationIntegrationTest {
         register(peer(), input("동료", "20240002", null)).andExpect(status().isBadRequest());
         register(pm(), input("PM", "20240004", null)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("DAR-009"));
         register(pm(), input("PM", "20240003", null)).andExpect(status().isConflict());
-        register(user("20240003", "일반직원"), input("동료", "20240002", null)).andExpect(status().isConflict());
+        // 퇴직자는 기존 로그인 세션이 남아 있어도 요청할 때 세션이 끝나 등록까지 가지 못한다
+        register(user("20240003", "일반직원"), input("동료", "20240002", null)).andExpect(status().isUnauthorized());
     }
 
     @Test void customerSourceMustBelongToProjectAndEmployeeSourceMustBeAbsent() throws Exception {
@@ -248,6 +251,46 @@ class CEvaluationIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.employees[1].assignments", hasSize(1)));
         mvc.perform(get("/api/history/incentive?from=2020-01-01&to=2020-12-31").session(pm()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.employees", empty()));
+    }
+
+    @Test void roleChangeAndRetirementApplyToExistingLoginSession() throws Exception {
+        var session = user("20240004", "경영진");
+        String customer = "{\"customerName\":\"권한 변경 후 고객사\"}";
+        mvc.perform(get("/api/customers").session(session)).andExpect(status().isOk());
+        mvc.perform(get("/api/projects").session(session)).andExpect(status().isOk());
+
+        // 다른 경영진이 권한을 내리면 로그아웃하지 않은 세션도 다음 요청부터 일반직원으로 판단
+        jdbc.update("UPDATE Employee SET AuthLevel='일반직원' WHERE EmployeeID='20240004'");
+        mvc.perform(post("/api/customers").session(session).contentType(MediaType.APPLICATION_JSON).content(customer))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/projects").session(session)).andExpect(status().isForbidden());
+        assertThat(((SessionUser) session.getAttribute(LoginSession.KEY)).authLevel()).isEqualTo("일반직원");
+        mvc.perform(get("/api/skills").session(session)).andExpect(status().isOk());
+
+        // 퇴직 처리되면 권한과 관계없이 세션이 끝남
+        jdbc.update("UPDATE Employee SET AuthLevel='경영진', EmploymentStatus='퇴직' WHERE EmployeeID='20240004'");
+        mvc.perform(post("/api/customers").session(session).contentType(MediaType.APPLICATION_JSON).content(customer))
+                .andExpect(status().isUnauthorized());
+        assertThat(session.isInvalid()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM Customer", Integer.class)).isEqualTo(2);
+    }
+
+    @Test void retiredEmployeeAssignmentCannotBeExtended() throws Exception {
+        // 오늘(2026-11-06) 하루만 투입된 직원을 퇴직 처리한 상황
+        jdbc.update("INSERT INTO Participation VALUES ('20240003', 'P2026002')");
+        jdbc.update("INSERT INTO Assignment(EmployeeID,ProjectID,Role,AssignStartDate,AssignEndDate) VALUES ('20240003','P2026002','테스터',DATE '2026-11-06',DATE '2026-11-06')");
+        long id = jdbc.queryForObject("SELECT AssignmentID FROM Assignment WHERE EmployeeID='20240003' AND ProjectID='P2026002'", Long.class);
+        String extend = "{\"assignStartDate\":\"2026-11-06\",\"assignEndDate\":\"2026-12-31\"}";
+
+        mvc.perform(patch("/api/assignments/" + id).session(pm()).contentType(MediaType.APPLICATION_JSON).content(extend))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DAR-008"));
+        assertThat(jdbc.queryForObject("SELECT AssignEndDate FROM Assignment WHERE AssignmentID=?", LocalDate.class, id))
+                .isEqualTo(LocalDate.of(2026, 11, 6));
+
+        // 재직 중이면 같은 요청이 통과 (규칙이 재직 여부에만 걸려 있는지 확인)
+        jdbc.update("UPDATE Employee SET EmploymentStatus='재직' WHERE EmployeeID='20240003'");
+        mvc.perform(patch("/api/assignments/" + id).session(pm()).contentType(MediaType.APPLICATION_JSON).content(extend))
+                .andExpect(status().isNoContent());
     }
 
     @Test void latestSkillCategoryIsAvailableAndDbRequiresCategory() throws Exception {

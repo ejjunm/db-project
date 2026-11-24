@@ -1,5 +1,6 @@
 package com.prampt.employee;
 
+import com.prampt.common.auth.SessionUser;
 import com.prampt.employee.dto.*;
 import com.prampt.employee.dto.AssignableEmployee;
 import java.time.LocalDate;
@@ -64,6 +65,10 @@ public class FakeEmployeeMapper implements EmployeeMapper {
         return e == null ? null : new AssignableEmployee(id, e.hireDate, "개발".equals(e.jobGroup) && "재직".equals(e.status));
     }
 
+    @Override public SessionUser findActiveSessionUser(String id) {
+        Emp e = employees.get(id);
+        return e == null || !"재직".equals(e.status) ? null : new SessionUser(e.employeeId, e.name, e.authLevel);
+    }
     @Override public String findEmploymentStatus(String id) {
         Emp e = employees.get(id);
         return e == null ? null : e.status;

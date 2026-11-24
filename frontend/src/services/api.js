@@ -27,6 +27,10 @@ export async function api(path, { method = 'GET', body, signal, anonymous = fals
     if (response.status === 401 && !anonymous && typeof window !== 'undefined') {
       window.dispatchEvent(new Event('session-expired'))
     }
+    // The server re-reads the account on every request, so 403 may mean the role was changed meanwhile.
+    if (response.status === 403 && !anonymous && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('access-denied'))
+    }
     const fallback = response.status === 403 ? '이 작업에 대한 권한이 없습니다.'
       : response.status === 404 ? '요청한 정보를 찾을 수 없습니다.'
         : '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'
