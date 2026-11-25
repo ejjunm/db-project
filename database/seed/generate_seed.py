@@ -7,7 +7,8 @@
     = 개발 70명 + 마케팅 9 · 경영관리 13 · 연구개발 8 (30명). 이 밖에 퇴직자 8명의 이력 보관
   - 개발자가 월 평균 10개 안팎의 프로젝트를 동시에 수행 (구축·고도화·운영유지보수·컨설팅)
   - 시스템 도입 시 2025-01-01 이후 끝난 프로젝트부터 이관 (그 전에 끝난 2024년 프로젝트는 번호만 비어 있음)
-  - 데이터 기준일 2026-11-25, 최종 시연일 2026-12-10 (두 날짜 사이에 상태가 바뀌는 날짜를 두지 않음)
+  - 데이터 기준일 2026-11-25, 최종 시연일 2026-12-10 (두 날짜 사이에 상태가 바뀌는 날짜를 두지 않음,
+    그 사이에 시작할 투입은 11-23로 당기거나 12-14로 미룸)
   - 직무별 투입 시점: 분석가·설계자는 초반, 프로그래머는 중반, 테스터는 후반, PM·PL은 전 기간
 
 사용 (프로젝트 루트에서)
@@ -33,7 +34,8 @@ SQL_OUT = ROOT / "database" / "02_insert_data.sql"
 
 TODAY = date(2026, 11, 25)       # 데이터 기준일 (이관 시점)
 DEMO_DAY = date(2026, 12, 10)    # 최종 시연일
-FREEZE = (date(2026, 11, 21), date(2026, 12, 10))  # 이 사이에는 시작·종료일을 두지 않는다
+FREEZE = (date(2026, 11, 24), date(2026, 12, 10))  # 이 사이에는 시작·종료일을 두지 않는다
+EARLY_START = date(2026, 11, 23)  # 시연 기간에 시작할 투입은 가능하면 기준일 전 월요일로 당긴다
 PLAN_HORIZON = date(2027, 1, 31)  # 수행 중 프로젝트는 이 날까지 시작하는 투입만 미리 등록돼 있다고 본다
 
 rng = random.Random(20261210)
@@ -761,6 +763,8 @@ def staff(emps, projs):
             elif role in ("분석가", "설계자"):
                 score += 2 if e.track in ("DA", "BE") else 0
                 score += 1.5 if e.track in need else 0
+            elif role == "PL":
+                score += 3 if e.track in need else 0
             elif role == "프로그래머":
                 score += 2 if e.track in need else 0
                 score -= 1.5 if e.grade == "고급" else 0
@@ -845,7 +849,7 @@ def staff(emps, projs):
     assignments = [a for a in assignments if not (a[1].start <= TODAY and a[3] > PLAN_HORIZON)]
     # 착수 전 프로젝트: PM과 확정 인원만 (수주 확정 후 인력 배정 계획)
     # 중단된 프로젝트: AS-30 정리 (중단일 뒤 시작 → 삭제, 이어지는 투입 → 종료일 = 중단일)
-    out = []
+    out, moved = [], []
     for a in assignments:
         e, p, role, s, t = a
         if p.suspend:
@@ -856,11 +860,23 @@ def staff(emps, projs):
         # 종료 → 12-11(금), 시작 → 12-14(월)로 옮겨 직무 전환이 끊기지 않게 한다
         if FREEZE[0] <= t <= FREEZE[1]:
             t = date(2026, 12, 11) if p.actual_end >= date(2026, 12, 11) else date(2026, 11, 20)
-        if FREEZE[0] <= s <= FREEZE[1]:
+        late = FREEZE[0] <= s <= FREEZE[1]
+        if late:
             s = date(2026, 12, 14)
         if t < s:
             continue
-        out.append((e, p, role, s, t))
+        out.append([e, p, role, s, t])
+        if late:
+            moved.append(out[-1])
+    # 그 사람이 11-23 ~ 12-13에 다른 투입이 없으면 시작을 11-23(월)로 당긴다
+    # (12-14로 미루기만 하면 직무 전환 사이에 3주 공백이 생기고 시연일 미투입 인원이 늘어난다)
+    for a in moved:
+        e, p = a[0], a[1]
+        if p.start > EARLY_START:
+            continue
+        if not any(b is not a and b[0] is e and b[3] <= date(2026, 12, 13) and b[4] >= EARLY_START for b in out):
+            a[3] = EARLY_START
+    out = [tuple(a) for a in out]
     out.sort(key=lambda a: (a[1].id, a[3], a[0].id, a[2]))
     return out
 
@@ -940,7 +956,12 @@ COMM = {5: ["팀원과 고객 사이에서 의견을 잘 조율하고 회의 내
             "{m} 관련 질문에 늘 친절하게 답해 주어 신규 투입 인원이 빨리 적응함",
             "현업 담당자와 직접 일정을 조율해 불필요한 대기 시간이 없었음",
             "회의 전에 안건을 미리 정리해 와 논의가 짧고 분명하게 끝남",
-            "다른 팀원의 일까지 살피며 먼저 도움을 제안함"],
+            "다른 팀원의 일까지 살피며 먼저 도움을 제안함",
+            "회의록과 결정 사항을 당일에 공유해 모두가 같은 내용을 알고 일할 수 있었음",
+            "다른 파트 담당자에게 먼저 연락해 연계 이슈를 미리 정리함",
+            "후배 개발자의 질문에 시간을 내어 차근차근 설명해 줌",
+            "의견이 갈릴 때 양쪽 입장을 정리해 합의점을 찾아냄",
+            "{m} 관련 쟁점을 현업과 직접 확인해 빠르게 결론을 냄"],
         4: ["진행 상황을 제때 공유하고 요청에 빠르게 응답함",
             "회의에서 의견을 분명하게 말하고 협업 태도가 좋음",
             "다른 파트와의 협의가 원활했음",
@@ -949,8 +970,19 @@ COMM = {5: ["팀원과 고객 사이에서 의견을 잘 조율하고 회의 내
             "일일 점검 회의에서 막힌 점을 솔직하게 말해 조치가 빨랐음",
             "요청받은 내용의 의도를 다시 확인하고 작업해 재작업이 적었음",
             "이견이 있을 때도 근거를 들어 차분히 설명함",
-            "고객 문의에 정중하고 정확하게 응대함"],
+            "고객 문의에 정중하고 정확하게 응대함",
+            "작업 전에 범위를 확인하고 끝나면 결과를 바로 알려 줌",
+            "협업 요청에 늘 협조적이고 응답이 빠름",
+            "{m} 진행 상황을 주간 회의에서 알기 쉽게 설명함",
+            "모르는 부분은 바로 질문해 오해 없이 작업을 진행함",
+            "질문에 성실하게 답하고 필요한 자료를 먼저 공유함",
+            "업무를 넘길 때 필요한 내용을 빠짐없이 정리해 전달함",
+            "이슈를 숨기지 않고 일찍 알려 대응할 시간을 벌어 줌",
+            "다른 사람의 의견을 끝까지 듣고 자기 생각을 정리해 말함"],
         3: ["필요한 내용은 공유하지만 진행 상황 보고가 늦을 때가 있음",
+            "말로는 잘 공유하지만 문서로 남기는 부분이 부족함",
+            "다른 파트와의 협의를 다른 사람에게 미루는 편임",
+            "바쁠 때 응답이 늦어 일정 확인이 어려웠던 적이 있음",
             "문제를 혼자 해결하려다 공유가 늦어진 적이 있음",
             "회의 중 의견 표현이 적어 생각을 파악하기 어려울 때가 있음",
             "메신저 응답이 늦어 협업 대기 시간이 생긴 적이 있음",
@@ -1007,15 +1039,19 @@ def band(s):
 
 
 TEXT_USE = defaultdict(int)  # 전체에서 덜 쓴 문구를 먼저 골라 같은 문장이 몰리지 않게 한다
+RECEIVED = defaultdict(set)  # 직원 → 이미 받은 문구 (한 사람의 평가 이력에 같은 문장이 반복되지 않게)
 
 
-def pick_text(bank, s, p, used):
+def pick_text(bank, s, p, used, who):
     options = bank[band(s)]
-    fresh = [o for o in options if o not in used] or options
+    got = RECEIVED[who.id]
+    fresh = ([o for o in options if o not in used and o not in got]
+             or [o for o in options if o not in got] or [o for o in options if o not in used] or options)
     low = min(TEXT_USE[o] for o in fresh)
     text = rng.choice([o for o in fresh if TEXT_USE[o] <= low + 1])
     TEXT_USE[text] += 1
     used.add(text)
+    got.add(text)
     return text.format(m=rng.choice(p.modules)) if p.modules else text.replace("{m} ", "").replace("{m}", "")
 
 
@@ -1058,8 +1094,8 @@ def build_evaluations(projs, assigns, contacts):
                 continue
             role = main_role(pa[e])
             w, c = score(e.work_mu, 0), score(e.comm_mu, 0)
-            evals.append((p, "PM", e, pm, None, None, w, pick_text(WORK[role], w, p, used),
-                          c, pick_text(COMM, c, p, used), day))
+            evals.append((p, "PM", e, pm, None, None, w, pick_text(WORK[role], w, p, used, e),
+                          c, pick_text(COMM, c, p, used, e), day))
         if mode == "pm":
             continue
         # 고객평가: 발주처 담당자 → PM·PL·핵심 인원, 입력은 PM
@@ -1074,8 +1110,8 @@ def build_evaluations(projs, assigns, contacts):
             if not active_on(e, day):
                 continue
             w, c = score(e.work_mu, .15), score(e.comm_mu, .15)
-            evals.append((p, "고객", e, None, contact, pm, w, pick_text(CUSTOMER_WORK, w, p, used),
-                          c, pick_text(CUSTOMER_COMM, c, p, used) if rng.random() < 0.8 else None, day))
+            evals.append((p, "고객", e, None, contact, pm, w, pick_text(CUSTOMER_WORK, w, p, used, e),
+                          c, pick_text(CUSTOMER_COMM, c, p, used, e) if rng.random() < 0.8 else None, day))
         # 동료평가: PM이 아닌 참여자 → 같은 시기에 일한 동료 1~3명 (PM 포함 가능)
         for ev in members:
             if ev is pm:
@@ -1091,8 +1127,8 @@ def build_evaluations(projs, assigns, contacts):
                 role = main_role(pa[e])
                 bank = PEER_ONLY.get(role, WORK.get(role))
                 w, c = score(e.work_mu, .2), score(e.comm_mu, .2)
-                wt = pick_text(bank, w, p, used) if rng.random() < 0.7 else None
-                ct = pick_text(COMM, c, p, used) if rng.random() < 0.55 else None
+                wt = pick_text(bank, w, p, used, e) if rng.random() < 0.7 else None
+                ct = pick_text(COMM, c, p, used, e) if rng.random() < 0.55 else None
                 evals.append((p, "동료", e, ev, None, None, w, wt, c, ct, day))
     return evals
 
@@ -1235,6 +1271,7 @@ def write_sql(emps, skills, careers, projs, assigns, evals, crypto):
 --   - 시스템 도입 시 2025-01-01 이후 종료된 프로젝트부터 이관 (DAR-019)
 --     → 2024년 착수분은 원래 번호를 유지해 번호가 비어 있음 (P2024014, P2024016 ...)
 --   - 데이터 기준일 {TODAY}, 최종 시연일 {DEMO_DAY}: 두 날짜 사이에는 착수·종료·투입 경계가 없음
+--     (그 사이에 시작할 투입은 {EARLY_START}(월)로 당기고, 그날 다른 투입이 있으면 2026-12-14(월)로 미룸)
 --   - 투입 시점은 직무별로 다름: 분석가·설계자는 초반, 프로그래머는 중반, 테스터는 후반, PM·PL은 전 기간
 --   - 고객사·담당자·이전 직장은 모두 가상의 이름이며 실제 기관과 무관
 --

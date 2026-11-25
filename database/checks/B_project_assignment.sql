@@ -118,7 +118,7 @@ SELECT p.ProjectID,
 
 PROMPT
 PROMPT [B-09] P2026012 오늘 기준 투입 목록
-PROMPT 기대: 9건 (PM, PL, 설계자 2, 프로그래머 5 — 같은 이름 김지훈 2명은 직원번호로 구분)
+PROMPT 기대: 11건 (PM, PL, 설계자 2, 프로그래머 7 — 같은 이름 김지훈 2명은 직원번호로 구분)
 
 SELECT a.AssignmentID,
        a.EmployeeID,
@@ -134,7 +134,7 @@ SELECT a.AssignmentID,
 
 PROMPT
 PROMPT [B-09] P2026012 현재 투입 인원 수 (COUNT DISTINCT)
-PROMPT 기대: 9
+PROMPT 기대: 11
 
 SELECT COUNT(DISTINCT a.EmployeeID) AS CurrentHeadcount
   FROM Assignment a
@@ -178,7 +178,7 @@ ROLLBACK TO SAVEPOINT b03;
 
 PROMPT
 PROMPT [B-04] DAR-005 P2026012를 2026-09-01 ~ 2027-03-31 로 줄이면 벗어나는 투입
-PROMPT 기대: 13건 (착수 초기 8월에 시작한 PM·PL·분석가와 2027-03-31 뒤까지 이어지는 개발 인원)
+PROMPT 기대: 12건 (착수 초기 8월에 시작한 PM·PL·분석가 2명 4건과 2027-03-31 뒤까지 이어지는 개발 인원 8건)
 
 SELECT a.AssignmentID, a.EmployeeID, a.Role, a.AssignStartDate, a.AssignEndDate
   FROM Assignment a
@@ -252,7 +252,7 @@ SELECT p.ProjectID,
 
 PROMPT
 PROMPT [B-06] 정리 대상 미리보기 (P2026012, 중단일 2026-12-11)
-PROMPT 기대: 삭제 4건 (12/14부터 투입 예정이던 인원) / 종료일 조정 7건
+PROMPT 기대: 삭제 2건 (12/14부터 프로그래머로 투입 예정이던 20210002 김지훈·20260009 박지안) / 종료일 조정 9건
 
 SELECT a.AssignmentID, a.EmployeeID, a.Role, a.AssignStartDate, a.AssignEndDate,
        CASE
@@ -265,7 +265,8 @@ SELECT a.AssignmentID, a.EmployeeID, a.Role, a.AssignStartDate, a.AssignEndDate,
 
 PROMPT
 PROMPT [B-06] 실제 정리 (확인 후 ROLLBACK)
-PROMPT 기대: 투입 4행 삭제, 7행 종료일 조정, 투입이 모두 없어진 참여 2행(신입 박지안 등) 삭제
+PROMPT 기대: 투입 2행 삭제, 9행 종료일 조정, 투입이 모두 없어진 참여 1행(신입 박지안) 삭제
+PROMPT       (김지훈 20210002는 설계자 투입이 남아 있어 참여 유지)
 
 SAVEPOINT b06;
 
@@ -459,7 +460,7 @@ SELECT COUNT(*) AS OverlapCount
 
 PROMPT
 PROMPT [B-12] 취소 가능 여부 + 그 참여의 마지막 투입인지
-PROMPT 기대: Cancellable=1은 총 26건 (수행 중 프로젝트의 12/14 이후 투입 예정 21건 + 착수 전 프로젝트 5건)
+PROMPT 기대: Cancellable=1은 총 13건 (수행 중 프로젝트의 12/14 이후 투입 예정 8건 + 착수 전 프로젝트 5건)
 
 SELECT a.AssignmentID, a.EmployeeID, a.ProjectID, a.Role, a.AssignStartDate,
        CASE WHEN TO_DATE(:today, 'YYYY-MM-DD') < a.AssignStartDate THEN 1 ELSE 0 END AS Cancellable,
@@ -477,7 +478,8 @@ SELECT a.AssignmentID, a.EmployeeID, a.ProjectID, a.Role, a.AssignStartDate,
 
 PROMPT
 PROMPT [B 메서드 #3] 끝나지 않은 투입(종료일 > 기준일)이 있는 직원 (A-15 직군 변경, A-18 퇴직 처리)
-PROMPT 기대: 총 66명 (재직 개발 직원 70명 중 투입 대기 4명을 뺀 인원, 퇴직자는 없음 — AS-32)
+PROMPT 기대: 총 65명 (재직 개발 직원 70명 중 남은 투입이 없는 5명 — 사업본부장 전종훈, PM 박성진, 박서연, 윤채원, 신입 정성우 — 을 뺀 인원,
+PROMPT       퇴직자는 없음 — AS-32)
 
 SELECT DISTINCT a.EmployeeID
   FROM Assignment a

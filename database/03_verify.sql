@@ -128,11 +128,11 @@ WITH SeedCounts AS (
     UNION ALL
     SELECT 'Project', 45, COUNT(*) FROM Project
     UNION ALL
-    SELECT 'Participation', 315, COUNT(*) FROM Participation
+    SELECT 'Participation', 316, COUNT(*) FROM Participation
     UNION ALL
     SELECT 'Assignment', 384, COUNT(*) FROM Assignment
     UNION ALL
-    SELECT 'Evaluation', 539, COUNT(*) FROM Evaluation
+    SELECT 'Evaluation', 540, COUNT(*) FROM Evaluation
 )
 SELECT
     TableName,
@@ -398,7 +398,7 @@ ORDER BY p.ProjectID;
 
 -- ------------------------------------------------------------
 -- E-3. Current employees and roles for active project P2026012
--- 예상: 9행 (같은 이름 김지훈 2명은 직원번호로 구분)
+-- 예상: 11행 (같은 이름 김지훈 2명은 직원번호로 구분)
 -- ------------------------------------------------------------
 SELECT
     e.EmployeeID,
@@ -417,7 +417,7 @@ ORDER BY a.Role, e.EmployeeID;
 
 -- ------------------------------------------------------------
 -- E-4. Employee project history
--- Example employee: 20210004 (한지원, 한 프로젝트에서 직무가 분석가 → 설계자 → 프로그래머로 바뀌는 사례 포함)
+-- Example employee: 20210004 (한지원, 한 프로젝트에서 직무가 설계자 → 프로그래머로 바뀌는 사례 포함: P2024021, P2026010)
 -- ------------------------------------------------------------
 SELECT
     e.EmployeeID,
