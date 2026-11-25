@@ -111,28 +111,28 @@ PROMPT ============================================================
 -- 앱에서 데이터를 추가하거나 삭제한 이후에는 건수가 달라질 수 있습니다.
 WITH SeedCounts AS (
     SELECT 'Employee' AS TableName,
-           30 AS ExpectedCount, COUNT(*) AS ActualCount
+           108 AS ExpectedCount, COUNT(*) AS ActualCount
     FROM Employee
     UNION ALL
-    SELECT 'Skill', 15, COUNT(*) FROM Skill
+    SELECT 'Skill', 40, COUNT(*) FROM Skill
     UNION ALL
-    SELECT 'IdCounter', 3, COUNT(*) FROM IdCounter
+    SELECT 'IdCounter', 4, COUNT(*) FROM IdCounter
     UNION ALL
-    SELECT 'Customer', 5, COUNT(*) FROM Customer
+    SELECT 'Customer', 14, COUNT(*) FROM Customer
     UNION ALL
-    SELECT 'Career', 3, COUNT(*) FROM Career
+    SELECT 'Career', 96, COUNT(*) FROM Career
     UNION ALL
-    SELECT 'EmployeeSkill', 82, COUNT(*) FROM EmployeeSkill
+    SELECT 'EmployeeSkill', 560, COUNT(*) FROM EmployeeSkill
     UNION ALL
-    SELECT 'CustomerContact', 5, COUNT(*) FROM CustomerContact
+    SELECT 'CustomerContact', 26, COUNT(*) FROM CustomerContact
     UNION ALL
-    SELECT 'Project', 12, COUNT(*) FROM Project
+    SELECT 'Project', 45, COUNT(*) FROM Project
     UNION ALL
-    SELECT 'Participation', 46, COUNT(*) FROM Participation
+    SELECT 'Participation', 315, COUNT(*) FROM Participation
     UNION ALL
-    SELECT 'Assignment', 47, COUNT(*) FROM Assignment
+    SELECT 'Assignment', 384, COUNT(*) FROM Assignment
     UNION ALL
-    SELECT 'Evaluation', 7, COUNT(*) FROM Evaluation
+    SELECT 'Evaluation', 539, COUNT(*) FROM Evaluation
 )
 SELECT
     TableName,
@@ -168,6 +168,7 @@ ORDER BY EmployeeID;
 
 -- ------------------------------------------------------------
 -- C-2. Active vs retired employees
+-- 예상: 재직 100 / 퇴직 8
 -- ------------------------------------------------------------
 SELECT
     EmploymentStatus,
@@ -175,6 +176,28 @@ SELECT
 FROM Employee
 GROUP BY EmploymentStatus
 ORDER BY EmploymentStatus;
+
+-- ------------------------------------------------------------
+-- C-2b. 회사 규모 가정 확인 (프로젝트 가이드: 직원 100명 중 개발 70명)
+-- 예상(재직): 개발 70 / 경영관리 13 / 마케팅 9 / 연구개발 8
+-- ------------------------------------------------------------
+SELECT
+    JobGroup,
+    COUNT(*) AS ActiveCount
+FROM Employee
+WHERE EmploymentStatus = '재직'
+GROUP BY JobGroup
+ORDER BY ActiveCount DESC, JobGroup;
+
+-- 개발 직군 기술등급 분포 (예상: 중급 25 / 초급 19 / 고급 16 / 특급 8 / 미부여 2)
+SELECT
+    NVL(TechGrade, '미부여') AS TechGrade,
+    COUNT(*) AS DeveloperCount
+FROM Employee
+WHERE EmploymentStatus = '재직'
+  AND JobGroup = '개발'
+GROUP BY TechGrade
+ORDER BY DeveloperCount DESC;
 
 
 -- ------------------------------------------------------------
@@ -243,7 +266,7 @@ ORDER BY c.CustomerName, cc.ContactName;
 -- D-2. Project list with derived status
 --
 -- Fixed demo date is used so results are reproducible.
--- Demo date: 2026-11-05
+-- Demo date: 2026-12-10 (최종 시연일)
 -- ------------------------------------------------------------
 SELECT
     p.ProjectID,
@@ -253,9 +276,9 @@ SELECT
     p.EndDate,
     p.SuspendDate,
     CASE
-        WHEN DATE '2026-11-05' < p.StartDate
+        WHEN DATE '2026-12-10' < p.StartDate
             THEN '예정'
-        WHEN DATE '2026-11-05' <= NVL(p.SuspendDate, p.EndDate)
+        WHEN DATE '2026-12-10' <= NVL(p.SuspendDate, p.EndDate)
             THEN '수행 중'
         WHEN p.SuspendDate IS NOT NULL
             THEN '중단'
@@ -269,7 +292,8 @@ ORDER BY p.ProjectID;
 
 -- ------------------------------------------------------------
 -- D-3. Projects active on demo date
--- 예상 결과: P2026001, P2026004, P2026005, P2026006, P2026007
+-- 예상 결과 12건 (월 평균 10개 안팎 동시 수행 가정):
+--   P2026001~P2026003(연간 운영·유지보수), P2026008, P2026011~P2026018
 -- ------------------------------------------------------------
 SELECT
     ProjectID,
@@ -278,27 +302,28 @@ SELECT
     EndDate,
     SuspendDate
 FROM Project
-WHERE StartDate <= DATE '2026-11-05'
-  AND DATE '2026-11-05' <= NVL(SuspendDate, EndDate)
+WHERE StartDate <= DATE '2026-12-10'
+  AND DATE '2026-12-10' <= NVL(SuspendDate, EndDate)
 ORDER BY ProjectID;
 
 -- ------------------------------------------------------------
--- D-4. 중간발표 및 최종발표 시점의 프로젝트 상태 비교
--- 날짜별 예상: 수행 중 5건, 종료 4건, 중단 1건, 예정 2건
+-- D-4. 데이터 기준일과 최종 시연일의 프로젝트 상태 비교
+-- 두 날짜 사이에 착수·종료 경계를 두지 않았으므로 결과가 같아야 함
+-- 날짜별 예상: 수행 중 12건, 종료 28건, 중단 2건, 예정 3건
 -- ------------------------------------------------------------
 WITH DemoDates AS (
-    SELECT DATE '2026-11-05' AS DemoDate FROM dual
+    SELECT DATE '2026-11-25' AS DemoDate FROM dual
     UNION ALL
     SELECT DATE '2026-12-10' FROM dual
 ),
 ExpectedStates AS (
-    SELECT '수행 중' AS ProjectStatus, 5 AS ExpectedCount FROM dual
+    SELECT '수행 중' AS ProjectStatus, 12 AS ExpectedCount FROM dual
     UNION ALL
-    SELECT '종료', 4 FROM dual
+    SELECT '종료', 28 FROM dual
     UNION ALL
-    SELECT '중단', 1 FROM dual
+    SELECT '중단', 2 FROM dual
     UNION ALL
-    SELECT '예정', 2 FROM dual
+    SELECT '예정', 3 FROM dual
 ),
 ProjectStates AS (
     SELECT
@@ -356,6 +381,7 @@ ORDER BY p.ProjectID, a.AssignStartDate, e.EmployeeID, a.Role;
 
 -- ------------------------------------------------------------
 -- E-2. Current assigned employees per project on demo date
+-- 투입 인원 합계 50명 (개발 70명 중 약 70%, 나머지는 투입 대기 또는 12월 중순 이후 투입 예정)
 -- ------------------------------------------------------------
 SELECT
     p.ProjectID,
@@ -364,14 +390,15 @@ SELECT
 FROM Project p
 JOIN Assignment a
   ON a.ProjectID = p.ProjectID
-WHERE DATE '2026-11-05'
+WHERE DATE '2026-12-10'
       BETWEEN a.AssignStartDate AND a.AssignEndDate
 GROUP BY p.ProjectID, p.ProjectName
 ORDER BY p.ProjectID;
 
 
 -- ------------------------------------------------------------
--- E-3. Current employees and roles for active project P2026001
+-- E-3. Current employees and roles for active project P2026012
+-- 예상: 9행 (같은 이름 김지훈 2명은 직원번호로 구분)
 -- ------------------------------------------------------------
 SELECT
     e.EmployeeID,
@@ -382,15 +409,15 @@ SELECT
 FROM Assignment a
 JOIN Employee e
   ON e.EmployeeID = a.EmployeeID
-WHERE a.ProjectID = 'P2026001'
-  AND DATE '2026-11-05'
+WHERE a.ProjectID = 'P2026012'
+  AND DATE '2026-12-10'
       BETWEEN a.AssignStartDate AND a.AssignEndDate
 ORDER BY a.Role, e.EmployeeID;
 
 
 -- ------------------------------------------------------------
 -- E-4. Employee project history
--- Example employee: 20250001
+-- Example employee: 20210004 (한지원, 한 프로젝트에서 직무가 분석가 → 설계자 → 프로그래머로 바뀌는 사례 포함)
 -- ------------------------------------------------------------
 SELECT
     e.EmployeeID,
@@ -405,7 +432,7 @@ JOIN Employee e
   ON e.EmployeeID = a.EmployeeID
 JOIN Project p
   ON p.ProjectID = a.ProjectID
-WHERE a.EmployeeID = '20250001'
+WHERE a.EmployeeID = '20210004'
 ORDER BY a.AssignStartDate, p.ProjectID;
 
 
@@ -478,14 +505,15 @@ GROUP BY ev.EvaluateeEmployeeID, e.EmployeeName
 ORDER BY ev.EvaluateeEmployeeID;
 
 
--- F-3. 두 종료 프로젝트의 평가 유형 확인
--- 예상: 프로젝트별 고객 / PM / 동료, 총 6행
+-- F-3. 평가 진행 상태가 다른 프로젝트 확인
+-- 예상: P2026005 고객·PM·동료 모두 있음 / P2026007 PM평가만(고객·동료 평가 전)
+--       P2026010은 11/20 종료 후 평가 전이라 행이 없음 → 총 4행
 SELECT
     ProjectID,
     EvaluationType,
     COUNT(*) AS EvaluationCount
 FROM Evaluation
-WHERE ProjectID IN ('P2026002', 'P2026008')
+WHERE ProjectID IN ('P2026005', 'P2026007', 'P2026010')
 GROUP BY ProjectID, EvaluationType
 ORDER BY ProjectID, EvaluationType;
 
@@ -494,7 +522,7 @@ PROMPT ============================================================
 PROMPT [G] 프로젝트 채번 확인
 PROMPT ============================================================
 
--- 예상: 프로젝트 / 2025 / 1, 2026 / 9, 2027 / 2
+-- 예상: 프로젝트 / 2024 / 21, 2025 / 19, 2026 / 18, 2027 / 3
 SELECT CounterType, CounterYear, LastNo
 FROM IdCounter
 ORDER BY CounterType, CounterYear;
@@ -576,8 +604,8 @@ BEGIN
     expect_violation(
         'H-1',
         q'[UPDATE Employee
-           SET LoginID = 'kimminjun@prampt.co.kr'
-           WHERE EmployeeID = '20240002']',
+           SET LoginID = 'jeonjonghoon@prampt.co.kr'
+           WHERE EmployeeID = '20150005']',
         -1,
         'UQ_Employee_LoginID'
     );
@@ -596,9 +624,8 @@ BEGIN
         'H-3',
         q'[UPDATE Assignment
            SET Role = 'INVALID'
-           WHERE ProjectID = 'P2026001'
-             AND EmployeeID = '20250001'
-             AND Role = '프로그래머']',
+           WHERE ProjectID = 'P2026012'
+             AND Role = 'PM']',
         -2290,
         'CK_Assignment_Role'
     );
@@ -614,13 +641,15 @@ BEGIN
         'CK_Eval_WorkScore'
     );
 
-    -- 해당 프로젝트 참여자를 사용하여 FK 오류와 구분합니다.
+    -- 해당 프로젝트 참여자(입력자 PM)를 사용하여 FK 오류와 구분합니다.
+    -- PM 본인이 받은 고객평가는 자기 평가 금지(CK_Eval_NoSelf)에 먼저 걸리므로 제외합니다.
     expect_violation(
         'H-5',
         q'[UPDATE Evaluation
-           SET EvaluatorEmployeeID = '20240002'
-           WHERE ProjectID = 'P2026002'
+           SET EvaluatorEmployeeID = InputByEmployeeID
+           WHERE ProjectID = 'P2026005'
              AND EvaluationType = '고객'
+             AND EvaluateeEmployeeID <> InputByEmployeeID
              AND ROWNUM = 1]',
         -2290,
         'CK_Eval_Evaluator'
@@ -644,6 +673,97 @@ END;
 
 
 PROMPT ============================================================
+PROMPT [J] 업무 규칙 데이터 점검 (트리거·애플리케이션이 맡는 규칙)
+PROMPT 일반 CHECK로 막을 수 없는 규칙을 시드 데이터가 지키는지 위반 건수로 확인
+PROMPT 예상: 15개 모두 Violations = 0 (PASS)
+PROMPT ============================================================
+
+COLUMN Rule FORMAT A60
+
+WITH Checks AS (
+    SELECT 'J-01 경력 종료일 < 입사일 (DAR-003)' AS Rule, COUNT(*) AS Violations
+      FROM Career c JOIN Employee e ON e.EmployeeID = c.EmployeeID
+     WHERE c.EndDate >= e.HireDate
+    UNION ALL
+    SELECT 'J-02 같은 직원 경력 기간 겹침 (DAR-003)', COUNT(*)
+      FROM Career a JOIN Career b
+        ON a.EmployeeID = b.EmployeeID AND a.CareerID < b.CareerID
+       AND a.StartDate <= b.EndDate AND b.StartDate <= a.EndDate
+    UNION ALL
+    SELECT 'J-03 투입이 프로젝트 실제 기간 밖 (DAR-005)', COUNT(*)
+      FROM Assignment a JOIN Project p ON p.ProjectID = a.ProjectID
+     WHERE a.AssignStartDate < p.StartDate
+        OR a.AssignEndDate > NVL(p.SuspendDate, p.EndDate)
+    UNION ALL
+    SELECT 'J-04 입사 전 투입 (DAR-005)', COUNT(*)
+      FROM Assignment a JOIN Employee e ON e.EmployeeID = a.EmployeeID
+     WHERE a.AssignStartDate < e.HireDate
+    UNION ALL
+    SELECT 'J-05 같은 직원·프로젝트·직무 기간 겹침 (DAR-006)', COUNT(*)
+      FROM Assignment a JOIN Assignment b
+        ON a.EmployeeID = b.EmployeeID AND a.ProjectID = b.ProjectID AND a.Role = b.Role
+       AND a.AssignmentID < b.AssignmentID
+       AND a.AssignStartDate <= b.AssignEndDate AND b.AssignStartDate <= a.AssignEndDate
+    UNION ALL
+    SELECT 'J-06 PM이 2명 이상인 프로젝트 (DAR-007)', COUNT(*)
+      FROM (SELECT ProjectID FROM Assignment WHERE Role = 'PM'
+             GROUP BY ProjectID HAVING COUNT(DISTINCT EmployeeID) > 1)
+    UNION ALL
+    SELECT 'J-07 개발 직군이 아닌 직원의 투입 (DAR-008)', COUNT(*)
+      FROM Assignment a JOIN Employee e ON e.EmployeeID = a.EmployeeID
+     WHERE e.JobGroup <> '개발'
+    UNION ALL
+    SELECT 'J-08 퇴직자의 끝나지 않은 투입 (AS-32)', COUNT(*)
+      FROM Assignment a JOIN Employee e ON e.EmployeeID = a.EmployeeID
+     WHERE e.EmploymentStatus = '퇴직' AND a.AssignEndDate > DATE '2026-11-25'
+    UNION ALL
+    SELECT 'J-09 투입이 없는 참여 (DAR-020)', COUNT(*)
+      FROM Participation pa
+     WHERE NOT EXISTS (SELECT 1 FROM Assignment a
+                        WHERE a.EmployeeID = pa.EmployeeID AND a.ProjectID = pa.ProjectID)
+    UNION ALL
+    SELECT 'J-10 평가일 <= 실제 종료일 (DAR-014)', COUNT(*)
+      FROM Evaluation ev JOIN Project p ON p.ProjectID = ev.ProjectID
+     WHERE ev.EvaluationDate <= NVL(p.SuspendDate, p.EndDate)
+    UNION ALL
+    SELECT 'J-11 PM평가 평가자·고객평가 입력자가 PM 아님 (DAR-011)', COUNT(*)
+      FROM Evaluation ev
+     WHERE NOT EXISTS (SELECT 1 FROM Assignment a
+                        WHERE a.ProjectID = ev.ProjectID AND a.Role = 'PM'
+                          AND a.EmployeeID = CASE ev.EvaluationType
+                                                 WHEN 'PM' THEN ev.EvaluatorEmployeeID
+                                                 WHEN '고객' THEN ev.InputByEmployeeID END)
+       AND ev.EvaluationType IN ('PM', '고객')
+    UNION ALL
+    SELECT 'J-12 동료평가 평가자가 PM (DAR-011)', COUNT(*)
+      FROM Evaluation ev
+     WHERE ev.EvaluationType = '동료'
+       AND EXISTS (SELECT 1 FROM Assignment a
+                    WHERE a.ProjectID = ev.ProjectID AND a.Role = 'PM'
+                      AND a.EmployeeID = ev.EvaluatorEmployeeID)
+    UNION ALL
+    SELECT 'J-13 고객평가 담당자가 발주처 소속 아님 (DAR-009)', COUNT(*)
+      FROM Evaluation ev
+      JOIN Project p ON p.ProjectID = ev.ProjectID
+      JOIN CustomerContact cc ON cc.ContactID = ev.EvaluatorContactID
+     WHERE cc.CustomerID <> p.CustomerID
+    UNION ALL
+    SELECT 'J-14 직원번호 앞 4자리 <> 입사연도 (AS-16)', COUNT(*)
+      FROM Employee
+     WHERE SUBSTR(EmployeeID, 1, 4) <> TO_CHAR(HireDate, 'YYYY') OR SUBSTR(EmployeeID, 5) = '0000'
+    UNION ALL
+    SELECT 'J-15 채번 마지막 번호 < 실제 최대 번호 (AS-17)', COUNT(*)
+      FROM (SELECT SUBSTR(ProjectID, 2, 4) AS Yr, MAX(TO_NUMBER(SUBSTR(ProjectID, 6))) AS MaxNo
+              FROM Project GROUP BY SUBSTR(ProjectID, 2, 4)) m
+      LEFT JOIN IdCounter ic
+        ON ic.CounterType = '프로젝트' AND ic.CounterYear = TO_NUMBER(m.Yr)
+     WHERE ic.LastNo IS NULL OR ic.LastNo < m.MaxNo
+)
+SELECT Rule, Violations, CASE WHEN Violations = 0 THEN 'PASS' ELSE 'FAIL' END AS CheckResult
+  FROM Checks;
+
+
+PROMPT ============================================================
 PROMPT [I] IMPORTANT NOTE ABOUT BUSINESS RULES
 PROMPT ============================================================
 
@@ -662,8 +782,8 @@ PROMPT - Evaluation business-role checks (PM / peer / customer)
 PROMPT - EvaluationDate must be after actual project end
 PROMPT - Project dates cannot change after an evaluation exists
 PROMPT
-PROMPT These rules must be verified later after Trigger/Application
-PROMPT validation is implemented by the responsible team members.
+PROMPT The seed data itself is checked against these rules in [J] above.
+PROMPT New writes are validated by the application (ProjectRuleService etc.).
 
 
 PROMPT ============================================================

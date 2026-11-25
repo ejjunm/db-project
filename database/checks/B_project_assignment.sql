@@ -10,7 +10,8 @@
 --       SQL Developer Run Script(F5) 또는 sqlplus @B_project_assignment.sql
 --
 -- 바인드 변수 이름은 MyBatis 매퍼의 #{...} 이름과 맞춘다.
--- 기준일(:today)을 고정해 기대 결과가 날짜에 따라 바뀌지 않게 한다.
+-- 기준일(:today)을 최종 시연일 2026-12-10으로 고정해 기대 결과가 날짜에 따라 바뀌지 않게 한다.
+-- (시드는 2026-11-25 ~ 2026-12-10 사이에 착수·종료·투입 경계가 없어 그 기간 어느 날로 바꿔도 결과가 같다)
 -- 쓰기(DML) 확인은 SAVEPOINT 안에서 하고 ROLLBACK 하므로 시드 데이터는 그대로 남는다.
 -- ============================================================
 
@@ -24,7 +25,7 @@ SET DEFINE OFF
 SET SQLBLANKLINES ON
 
 VARIABLE today VARCHAR2(10)
-EXEC :today := '2026-11-05';
+EXEC :today := '2026-12-10';
 
 
 -- ============================================================
@@ -35,7 +36,8 @@ EXEC :today := '2026-11-05';
 
 PROMPT
 PROMPT [B-01] 프로젝트 목록 + 상태
-PROMPT 기대: 수행 중 P2026001·P2026004~P2026007 / 종료 P2025001·P2026002·P2026008·P2026009 / 중단 P2026003 / 예정 P2027001·P2027002
+PROMPT 기대: 수행 중 12건(P2026001~P2026003, P2026008, P2026011~P2026018) / 중단 P2025008·P2026009
+PROMPT       예정 P2027001~P2027003 / 나머지 28건 종료
 
 SELECT p.ProjectID,
        p.ProjectName,
@@ -56,7 +58,7 @@ SELECT p.ProjectID,
 
 PROMPT
 PROMPT [B-01] 상태별 건수 (SFR-003-04 수행 중 프로젝트 수)
-PROMPT 기대: 수행 중 5 / 예정 2 / 종료 4 / 중단 1
+PROMPT 기대: 수행 중 12 / 예정 3 / 종료 28 / 중단 2
 
 SELECT Status, COUNT(*) AS ProjectCount
   FROM (
@@ -73,14 +75,14 @@ SELECT Status, COUNT(*) AS ProjectCount
 
 PROMPT
 PROMPT [B-01] 검색 조건 예: 수행 중 + 고객사 + 검색어(프로젝트명 또는 번호) (매퍼에서는 <where><if>로 동적 조립)
-PROMPT 기대: P2026001, P2026004 총 2건
+PROMPT 기대: P2026001, P2026012 총 2건 (한빛캐피탈 + '시스템')
 
 SELECT p.ProjectID, p.ProjectName
   FROM Project p
  WHERE TO_DATE(:today, 'YYYY-MM-DD') BETWEEN p.StartDate AND NVL(p.SuspendDate, p.EndDate)
-   AND p.CustomerID = (SELECT CustomerID FROM Customer WHERE CustomerName = '새롬물류')
-   AND (p.ProjectName LIKE '%' || '물류' || '%'
-        OR p.ProjectID LIKE '%' || UPPER('물류') || '%');
+   AND p.CustomerID = (SELECT CustomerID FROM Customer WHERE CustomerName = '한빛캐피탈')
+   AND (p.ProjectName LIKE '%' || '시스템' || '%'
+        OR p.ProjectID LIKE '%' || UPPER('시스템') || '%');
 
 PROMPT
 PROMPT [B-01] 프로젝트 번호로 검색 (이름을 몰라도 번호 일부로 찾기)
@@ -98,7 +100,8 @@ SELECT p.ProjectID, p.ProjectName
 
 PROMPT
 PROMPT [B-02] 프로젝트 상세 + 평가 등록 여부
-PROMPT 기대: P2026002, P2026008 HasEvaluation = 1, 나머지 0
+PROMPT 기대: 평가가 있는 종료·중단 프로젝트 28건은 1 (P2026007은 PM평가만 있어도 1)
+PROMPT       P2026010(11/20 종료, 평가 전)·P2026009(중단)·수행 중·예정 프로젝트는 0
 
 SELECT p.ProjectID,
        p.ProjectName,
@@ -114,8 +117,8 @@ SELECT p.ProjectID,
 -- ============================================================
 
 PROMPT
-PROMPT [B-09] P2026001 오늘 기준 투입 목록
-PROMPT 기대: 4건 (PM, PL, 프로그래머, 테스터)
+PROMPT [B-09] P2026012 오늘 기준 투입 목록
+PROMPT 기대: 9건 (PM, PL, 설계자 2, 프로그래머 5 — 같은 이름 김지훈 2명은 직원번호로 구분)
 
 SELECT a.AssignmentID,
        a.EmployeeID,
@@ -125,17 +128,17 @@ SELECT a.AssignmentID,
        a.AssignEndDate
   FROM Assignment a
   JOIN Employee e ON e.EmployeeID = a.EmployeeID
- WHERE a.ProjectID = 'P2026001'
+ WHERE a.ProjectID = 'P2026012'
    AND TO_DATE(:today, 'YYYY-MM-DD') BETWEEN a.AssignStartDate AND a.AssignEndDate
  ORDER BY a.AssignStartDate, a.EmployeeID;
 
 PROMPT
-PROMPT [B-09] P2026001 현재 투입 인원 수 (COUNT DISTINCT)
-PROMPT 기대: 4
+PROMPT [B-09] P2026012 현재 투입 인원 수 (COUNT DISTINCT)
+PROMPT 기대: 9
 
 SELECT COUNT(DISTINCT a.EmployeeID) AS CurrentHeadcount
   FROM Assignment a
- WHERE a.ProjectID = 'P2026001'
+ WHERE a.ProjectID = 'P2026012'
    AND TO_DATE(:today, 'YYYY-MM-DD') BETWEEN a.AssignStartDate AND a.AssignEndDate;
 
 
@@ -147,7 +150,7 @@ SELECT COUNT(DISTINCT a.EmployeeID) AS CurrentHeadcount
 
 PROMPT
 PROMPT [B-03] 채번 → 등록을 한 트랜잭션으로 (확인 후 ROLLBACK)
-PROMPT 기대: 다음 번호 P2026010 (검사 후 LastNo는 9로 복구)
+PROMPT 기대: 다음 번호 P2026019 (검사 후 LastNo는 18로 복구)
 
 SAVEPOINT b03;
 
@@ -174,25 +177,25 @@ ROLLBACK TO SAVEPOINT b03;
 -- ============================================================
 
 PROMPT
-PROMPT [B-04] DAR-005 P2026001을 2026-08-01 ~ 2026-11-30 으로 줄이면 벗어나는 투입
-PROMPT 기대: 4건 (PM·PL·프로그래머는 시작일과 종료일, 테스터는 종료일이 벗어남)
+PROMPT [B-04] DAR-005 P2026012를 2026-09-01 ~ 2027-03-31 로 줄이면 벗어나는 투입
+PROMPT 기대: 13건 (착수 초기 8월에 시작한 PM·PL·분석가와 2027-03-31 뒤까지 이어지는 개발 인원)
 
 SELECT a.AssignmentID, a.EmployeeID, a.Role, a.AssignStartDate, a.AssignEndDate
   FROM Assignment a
   JOIN Project p ON p.ProjectID = a.ProjectID
- WHERE a.ProjectID = 'P2026001'
-   AND (   a.AssignStartDate < DATE '2026-08-01'
-        OR a.AssignEndDate   > NVL(p.SuspendDate, DATE '2026-11-30'));
+ WHERE a.ProjectID = 'P2026012'
+   AND (   a.AssignStartDate < DATE '2026-09-01'
+        OR a.AssignEndDate   > NVL(p.SuspendDate, DATE '2027-03-31'));
 
 PROMPT
 PROMPT [B-04] 새 기간에서 중단일자가 범위를 벗어나는지 (DAR-004, CHECK로도 막힘)
-PROMPT 기대: P2026003 을 2026-06-01 착수로 바꾸면 SuspendDate(2026-05-15) < 착수일 → 1
+PROMPT 기대: P2026009 를 2026-09-01 착수로 바꾸면 SuspendDate(2026-08-14) < 착수일 → 1
 
 SELECT COUNT(*) AS SuspendOutOfRange
   FROM Project p
- WHERE p.ProjectID = 'P2026003'
+ WHERE p.ProjectID = 'P2026009'
    AND p.SuspendDate IS NOT NULL
-   AND NOT (DATE '2026-06-01' <= p.SuspendDate AND p.SuspendDate <= p.EndDate);
+   AND NOT (DATE '2026-09-01' <= p.SuspendDate AND p.SuspendDate <= p.EndDate);
 
 
 -- ============================================================
@@ -201,7 +204,7 @@ SELECT COUNT(*) AS SuspendOutOfRange
 
 PROMPT
 PROMPT [B-05] 취소 가능 여부: 오늘 < 착수일자
-PROMPT 기대: P2027001, P2027002만 1
+PROMPT 기대: P2027001, P2027002, P2027003만 1
 
 SELECT p.ProjectID,
        CASE WHEN TO_DATE(:today, 'YYYY-MM-DD') < p.StartDate THEN 1 ELSE 0 END AS Cancellable
@@ -210,7 +213,7 @@ SELECT p.ProjectID,
 
 PROMPT
 PROMPT [B-05] 투입 → 참여 → 프로젝트 순서로 삭제 (확인 후 ROLLBACK)
-PROMPT 기대: P2027001의 투입 4행, 참여 4행, 프로젝트 1행 삭제 후 복구
+PROMPT 기대: P2027001(2027년 운영·유지보수 재계약)의 투입 4행, 참여 4행, 프로젝트 1행 삭제 후 복구
 
 SAVEPOINT b05;
 
@@ -230,11 +233,11 @@ ROLLBACK TO SAVEPOINT b05;
 -- ============================================================
 
 VARIABLE suspendDate VARCHAR2(10)
-EXEC :suspendDate := '2026-11-15';
+EXEC :suspendDate := '2026-12-11';
 
 PROMPT
 PROMPT [B-06] 중단 가능 여부: 수행 중 + 착수일 <= 중단일 <= 종료일 + 중단일 >= 오늘
-PROMPT 기대: P2026001 = 1
+PROMPT 기대: P2026012 = 1
 
 SELECT p.ProjectID,
        CASE
@@ -245,11 +248,11 @@ SELECT p.ProjectID,
            THEN 1 ELSE 0
        END AS Suspendable
   FROM Project p
- WHERE p.ProjectID = 'P2026001';
+ WHERE p.ProjectID = 'P2026012';
 
 PROMPT
-PROMPT [B-06] 정리 대상 미리보기 (P2026001, 중단일 2026-11-15)
-PROMPT 기대: 삭제 0건 / 종료일 조정 4건
+PROMPT [B-06] 정리 대상 미리보기 (P2026012, 중단일 2026-12-11)
+PROMPT 기대: 삭제 4건 (12/14부터 투입 예정이던 인원) / 종료일 조정 7건
 
 SELECT a.AssignmentID, a.EmployeeID, a.Role, a.AssignStartDate, a.AssignEndDate,
        CASE
@@ -257,31 +260,32 @@ SELECT a.AssignmentID, a.EmployeeID, a.Role, a.AssignStartDate, a.AssignEndDate,
            WHEN a.AssignEndDate   > TO_DATE(:suspendDate, 'YYYY-MM-DD') THEN 'TRIM'
        END AS Action
   FROM Assignment a
- WHERE a.ProjectID = 'P2026001'
+ WHERE a.ProjectID = 'P2026012'
    AND a.AssignEndDate > TO_DATE(:suspendDate, 'YYYY-MM-DD');
 
 PROMPT
 PROMPT [B-06] 실제 정리 (확인 후 ROLLBACK)
+PROMPT 기대: 투입 4행 삭제, 7행 종료일 조정, 투입이 모두 없어진 참여 2행(신입 박지안 등) 삭제
 
 SAVEPOINT b06;
 
-SELECT ProjectID FROM Project WHERE ProjectID = 'P2026001' FOR UPDATE;
+SELECT ProjectID FROM Project WHERE ProjectID = 'P2026012' FOR UPDATE;
 
 UPDATE Project
    SET SuspendDate = TO_DATE(:suspendDate, 'YYYY-MM-DD')
- WHERE ProjectID = 'P2026001';
+ WHERE ProjectID = 'P2026012';
 
 DELETE FROM Assignment
- WHERE ProjectID = 'P2026001'
+ WHERE ProjectID = 'P2026012'
    AND AssignStartDate > TO_DATE(:suspendDate, 'YYYY-MM-DD');
 
 UPDATE Assignment
    SET AssignEndDate = TO_DATE(:suspendDate, 'YYYY-MM-DD')
- WHERE ProjectID = 'P2026001'
+ WHERE ProjectID = 'P2026012'
    AND AssignEndDate > TO_DATE(:suspendDate, 'YYYY-MM-DD');
 
 DELETE FROM Participation pa
- WHERE pa.ProjectID = 'P2026001'
+ WHERE pa.ProjectID = 'P2026012'
    AND NOT EXISTS (SELECT 1 FROM Assignment a
                     WHERE a.EmployeeID = pa.EmployeeID
                       AND a.ProjectID  = pa.ProjectID);
@@ -296,7 +300,7 @@ ROLLBACK TO SAVEPOINT b06;
 
 PROMPT
 PROMPT [B-07/B-08] 중단 수정·취소 가능 여부: 중단된 프로젝트 + 평가 없음
-PROMPT 기대: P2026003 = 1
+PROMPT 기대: P2026009 = 1 (평가 없음) / P2025008 = 0 (PM평가가 등록되어 일자 수정 불가)
 
 SELECT p.ProjectID,
        CASE
@@ -326,7 +330,7 @@ VARIABLE assignmentId    NUMBER
 
 PROMPT
 PROMPT [B-10] DAR-008 투입 대상: 개발 직군 + 재직 (A 메서드 #1)
-PROMPT 기대: 재직 개발 직원 22명은 1 / 퇴직 또는 비개발 직원 8명은 0
+PROMPT 기대: 재직 개발 직원 70명은 1 / 퇴직자 8명과 비개발(마케팅·경영관리·연구개발) 직원 30명은 0
 
 SELECT e.EmployeeID, e.EmployeeName, e.JobGroup, e.EmploymentStatus,
        CASE WHEN e.JobGroup = '개발' AND e.EmploymentStatus = '재직' THEN 1 ELSE 0 END AS Assignable
@@ -334,12 +338,12 @@ SELECT e.EmployeeID, e.EmployeeName, e.JobGroup, e.EmploymentStatus,
  ORDER BY e.EmployeeID;
 
 PROMPT
-PROMPT [B-10] DAR-005 기간 검사: 20260001 을 P2026001 에 2025-12-01 ~ 2026-12-31
-PROMPT 기대: OutsideProject = 1 (착수일 이전), BeforeHire = 1 (입사일 2026-01-05 이전)
+PROMPT [B-10] DAR-005 기간 검사: 20260010(신입 정성우) 을 P2026012 에 2026-07-01 ~ 2026-12-31
+PROMPT 기대: OutsideProject = 1 (착수일 2026-08-03 이전), BeforeHire = 1 (입사일 2026-11-02 이전)
 
-EXEC :employeeId := '20260001';
-EXEC :projectId := 'P2026001';
-EXEC :assignStartDate := '2025-12-01';
+EXEC :employeeId := '20260010';
+EXEC :projectId := 'P2026012';
+EXEC :assignStartDate := '2026-07-01';
 EXEC :assignEndDate := '2026-12-31';
 
 SELECT CASE
@@ -357,13 +361,13 @@ SELECT CASE
 
 PROMPT
 PROMPT [B-10] DAR-006 같은 직원·프로젝트·직무의 기간 겹침
-PROMPT 기대: 20250001 프로그래머 2026-12-01 ~ 2026-12-31 → 1 / 직무가 PL 이면 0
+PROMPT 기대: 20210002(김지훈) P2026012 프로그래머 2027-01-04 ~ 2027-01-29 → 1 / 직무가 PL 이면 0
 
-EXEC :employeeId := '20250001';
-EXEC :projectId := 'P2026001';
+EXEC :employeeId := '20210002';
+EXEC :projectId := 'P2026012';
 EXEC :role := '프로그래머';
-EXEC :assignStartDate := '2026-12-01';
-EXEC :assignEndDate := '2026-12-31';
+EXEC :assignStartDate := '2027-01-04';
+EXEC :assignEndDate := '2027-01-29';
 EXEC :assignmentId := NULL;
 
 SELECT COUNT(*) AS OverlapCount
@@ -388,36 +392,37 @@ SELECT COUNT(*) AS OverlapCount
 
 PROMPT
 PROMPT [B-10] DAR-007 다른 직원의 PM 투입 존재
-PROMPT 기대: 20250001 을 P2026001 PM 으로 → 1 (20240001 이 PM) / 20240001 본인이면 0
+PROMPT 기대: 20210002 를 P2026012 PM 으로 → 1 (20170003 김현주가 PM) / 20170003 본인이면 0
 
 SELECT COUNT(*) AS OtherPmCount
   FROM Assignment a
- WHERE a.ProjectID  = 'P2026001'
+ WHERE a.ProjectID  = 'P2026012'
    AND a.Role       = 'PM'
-   AND a.EmployeeID <> '20250001';
+   AND a.EmployeeID <> '20210002';
 
 SELECT COUNT(*) AS OtherPmCount
   FROM Assignment a
- WHERE a.ProjectID  = 'P2026001'
+ WHERE a.ProjectID  = 'P2026012'
    AND a.Role       = 'PM'
-   AND a.EmployeeID <> '20240001';
+   AND a.EmployeeID <> '20170003';
 
 PROMPT
 PROMPT [B-10] 정상 등록 흐름 (확인 후 ROLLBACK)
-PROMPT 20250001 을 P2027002(예정) 에 프로그래머로 → 기존 참여가 없으므로 참여 1행 + 투입 1행 추가, 조회 결과 총 5행
+PROMPT 20260010(신입 정성우) 을 P2027002(예정) 에 프로그래머로 → 기존 참여가 없으므로 참여 1행 + 투입 1행 추가
+PROMPT 기대: 조회 결과 총 2행 (먼저 배정된 PM 송기훈 + 새 투입)
 
 SAVEPOINT b10;
 
 SELECT ProjectID FROM Project WHERE ProjectID = 'P2027002' FOR UPDATE;
 
 INSERT INTO Participation (EmployeeID, ProjectID)
-SELECT '20250001', 'P2027002'
+SELECT '20260010', 'P2027002'
   FROM dual
  WHERE NOT EXISTS (SELECT 1 FROM Participation
-                    WHERE EmployeeID = '20250001' AND ProjectID = 'P2027002');
+                    WHERE EmployeeID = '20260010' AND ProjectID = 'P2027002');
 
 INSERT INTO Assignment (EmployeeID, ProjectID, Role, AssignStartDate, AssignEndDate)
-VALUES ('20250001', 'P2027002', '프로그래머', DATE '2027-02-01', DATE '2027-05-31');
+VALUES ('20260010', 'P2027002', '프로그래머', DATE '2027-02-01', DATE '2027-05-31');
 
 SELECT pa.EmployeeID, pa.ProjectID, a.Role, a.AssignStartDate, a.AssignEndDate
   FROM Participation pa
@@ -433,18 +438,18 @@ ROLLBACK TO SAVEPOINT b10;
 
 PROMPT
 PROMPT [B-11] 자기 행 제외 겹침 검사
-PROMPT 기대: 20250001 프로그래머 투입 자신의 기간을 2026-07-20 ~ 2026-12-31 로 바꾸면 0
+PROMPT 기대: 20210002 의 P2026012 프로그래머 투입 자신의 기간을 2026-12-14 ~ 2027-04-30 으로 바꾸면 0
 
 SELECT COUNT(*) AS OverlapCount
   FROM Assignment a
- WHERE a.EmployeeID = '20250001'
-   AND a.ProjectID  = 'P2026001'
+ WHERE a.EmployeeID = '20210002'
+   AND a.ProjectID  = 'P2026012'
    AND a.Role       = '프로그래머'
-   AND a.AssignStartDate <= DATE '2026-12-31'
-   AND a.AssignEndDate   >= DATE '2026-07-20'
+   AND a.AssignStartDate <= DATE '2027-04-30'
+   AND a.AssignEndDate   >= DATE '2026-12-14'
    AND a.AssignmentID <> (SELECT AssignmentID FROM Assignment
-                           WHERE EmployeeID = '20250001'
-                             AND ProjectID  = 'P2026001'
+                           WHERE EmployeeID = '20210002'
+                             AND ProjectID  = 'P2026012'
                              AND Role       = '프로그래머');
 
 
@@ -454,7 +459,7 @@ SELECT COUNT(*) AS OverlapCount
 
 PROMPT
 PROMPT [B-12] 취소 가능 여부 + 그 참여의 마지막 투입인지
-PROMPT 기대: Cancellable=1은 총 9건 (P2026007의 20260020 및 2027년 프로젝트 8건)
+PROMPT 기대: Cancellable=1은 총 26건 (수행 중 프로젝트의 12/14 이후 투입 예정 21건 + 착수 전 프로젝트 5건)
 
 SELECT a.AssignmentID, a.EmployeeID, a.ProjectID, a.Role, a.AssignStartDate,
        CASE WHEN TO_DATE(:today, 'YYYY-MM-DD') < a.AssignStartDate THEN 1 ELSE 0 END AS Cancellable,
@@ -472,7 +477,7 @@ SELECT a.AssignmentID, a.EmployeeID, a.ProjectID, a.Role, a.AssignStartDate,
 
 PROMPT
 PROMPT [B 메서드 #3] 끝나지 않은 투입(종료일 > 기준일)이 있는 직원 (A-15 직군 변경, A-18 퇴직 처리)
-PROMPT 기대: 총 22명 (20240001, 20240002, 20250001, 20260001, 20260005~20260022)
+PROMPT 기대: 총 66명 (재직 개발 직원 70명 중 투입 대기 4명을 뺀 인원, 퇴직자는 없음 — AS-32)
 
 SELECT DISTINCT a.EmployeeID
   FROM Assignment a
@@ -481,53 +486,53 @@ SELECT DISTINCT a.EmployeeID
 
 PROMPT
 PROMPT [B 메서드 #4] 새 입사일자보다 먼저 시작한 투입이 있는지 (A-15 입사일자 변경, DAR-005)
-PROMPT 기대: 20250001의 입사일을 2025-08-01로 바꾸면 0건 / 2026-03-01로 바꾸면 2건
+PROMPT 기대: 20150005(박소연, 입사 2015-03-02)의 입사일을 2015-06-01로 바꾸면 0건 / 2025-07-01로 바꾸면 3건
 
 SELECT COUNT(*) AS AssignmentsBeforeHire
   FROM Assignment a
- WHERE a.EmployeeID = '20250001'
-   AND a.AssignStartDate < DATE '2025-08-01';
+ WHERE a.EmployeeID = '20150005'
+   AND a.AssignStartDate < DATE '2015-06-01';
 
 SELECT COUNT(*) AS AssignmentsBeforeHire
   FROM Assignment a
- WHERE a.EmployeeID = '20250001'
-   AND a.AssignStartDate < DATE '2026-03-01';
+ WHERE a.EmployeeID = '20150005'
+   AND a.AssignStartDate < DATE '2025-07-01';
 
 PROMPT
 PROMPT [B 메서드 #6] 프로젝트 참여자인지 (C-10 참여자 목록 권한)
-PROMPT 기대: 20260001-P2026001 = 1 / 20260001-P2026003 = 0
+PROMPT 기대: 20210004(한지원)-P2026010 = 1 / 20210004-P2026012 = 0
 
 SELECT
-    (SELECT COUNT(*) FROM Participation WHERE EmployeeID = '20260001' AND ProjectID = 'P2026001') AS InP2026001,
-    (SELECT COUNT(*) FROM Participation WHERE EmployeeID = '20260001' AND ProjectID = 'P2026003') AS InP2026003
+    (SELECT COUNT(*) FROM Participation WHERE EmployeeID = '20210004' AND ProjectID = 'P2026010') AS InP2026010,
+    (SELECT COUNT(*) FROM Participation WHERE EmployeeID = '20210004' AND ProjectID = 'P2026012') AS InP2026012
   FROM dual;
 
 PROMPT
 PROMPT [B 메서드 #7] 해당 프로젝트의 PM 인지 (C-11, C-12)
-PROMPT 기대: 20240001-P2026002 = 1 / 20240002-P2026002 = 0
+PROMPT 기대: 20150005(박소연)-P2026010 = 1 / 20210004(한지원)-P2026010 = 0
 
 SELECT
     (SELECT COUNT(*) FROM Assignment
-      WHERE EmployeeID = '20240001' AND ProjectID = 'P2026002' AND Role = 'PM') AS Is20240001Pm,
+      WHERE EmployeeID = '20150005' AND ProjectID = 'P2026010' AND Role = 'PM') AS Is20150005Pm,
     (SELECT COUNT(*) FROM Assignment
-      WHERE EmployeeID = '20240002' AND ProjectID = 'P2026002' AND Role = 'PM') AS Is20240002Pm
+      WHERE EmployeeID = '20210004' AND ProjectID = 'P2026010' AND Role = 'PM') AS Is20210004Pm
   FROM dual;
 
 PROMPT
 PROMPT [B 메서드 #8] 고객사 담당자가 그 프로젝트 발주처 소속인지 (C-12 고객평가, DAR-009)
-PROMPT 기대: P2026002(한빛금융) 기준 한빛금융 담당자만 1
+PROMPT 기대: P2026010(동진정밀) 기준 동진정밀 담당자 2명(조현석, 남궁민)만 1
 
 SELECT cc.ContactID, c.CustomerName, cc.ContactName,
        CASE WHEN cc.CustomerID = p.CustomerID THEN 1 ELSE 0 END AS BelongsToProjectCustomer
   FROM CustomerContact cc
   JOIN Customer c ON c.CustomerID = cc.CustomerID
  CROSS JOIN Project p
- WHERE p.ProjectID = 'P2026002'
+ WHERE p.ProjectID = 'P2026010'
  ORDER BY cc.ContactID;
 
 PROMPT
 PROMPT [B 메서드] 실제 종료일 (C-12 평가 시점 DAR-014)
-PROMPT 기대: P2026003 = 2026-05-15, P2026001 = 2026-12-31
+PROMPT 기대: P2026009 = 2026-08-14 (중단일), P2026012 = 2027-05-31 (종료일)
 
 SELECT p.ProjectID, NVL(p.SuspendDate, p.EndDate) AS ActualEndDate
   FROM Project p

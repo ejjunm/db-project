@@ -111,7 +111,9 @@ ERD v1.1 기준으로 다음 구조를 반영합니다.
 
 시드에는 가상의 개인정보를 사용합니다.
 
-직원 30명의 아래 값은 `SeedCryptoTool`로 생성했습니다.
+직원 108명의 아래 값은 `SeedCryptoTool`로 생성했습니다.
+`02_insert_data.sql`은 `seed/generate_seed.py`로 만듭니다 (가이드의 회사 규모: 재직 100명 = 개발 70 + 마케팅·경영관리·연구개발 30, 퇴직 8명, 동시 수행 프로젝트 10개 안팎).
+다시 만들 때: `python database/seed/generate_seed.py csv` → SeedCryptoTool(`--in=.local/seed/seed-employees.csv --out=.local/seed/seed-employees-crypto.csv`) → `python database/seed/generate_seed.py sql`
 
 - `Password`: bcrypt 해시
 - `RRN_Encrypted`: AES-GCM 암호문
@@ -121,7 +123,9 @@ ERD v1.1 기준으로 다음 구조를 반영합니다.
 
 시연용 로그인 정보:
 
-- 경영진: `kimminjun@prampt.co.kr`, `choijunho@prampt.co.kr`
+- 경영진: `jeonjonghoon@prampt.co.kr`(사업본부장), `choijunho@prampt.co.kr`(경영지원실장)
+- PM 시연: `parksoyeon@prampt.co.kr` (P2026010, 11/20 종료·평가 전) / 동료평가 시연: `hanjiwon@prampt.co.kr`
+- 퇴직자 예: `kanghyunwoo@prampt.co.kr` (로그인 거부 확인용)
 - 경영진 초기 비밀번호: `Manager123!`
 - 그 외 직원 초기 비밀번호: `Employee123!`
 
@@ -172,7 +176,7 @@ SQL Developer에서 프로젝트 DB 계정에 연결한 뒤 아래 순서로 실
 SQL Developer의 **Run Script (F5)** 방식으로 실행하는 것을 권장합니다.
 
 빈 테스트 스키마에서 실행합니다. `checks/B_project_assignment.sql`은 B 담당 기능의 SQL 시나리오를 확인하며, 변경 사항은 각 시나리오의 SAVEPOINT로 되돌립니다.
-파일의 기본 기준일은 `2026-11-05`입니다. 두 발표일의 상태 비교는 `03_verify.sql`의 D-4에서 확인합니다.
+파일의 기본 기준일은 최종 시연일 `2026-12-10`입니다. 두 발표일의 상태 비교는 `03_verify.sql`의 D-4에서 확인합니다.
 
 예상하지 못한 SQL 오류는 `WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK`으로 실행을 중단합니다.
 DDL은 이미 반영되었을 수 있으므로 오류 후 같은 스크립트를 무작정 재실행하지 않습니다.
@@ -205,17 +209,17 @@ RemainingProjectTables = 0
 `02_insert_data.sql` 실행 후 주요 데이터 건수는 다음과 같습니다.
 
 ```text
-Employee        : 30
-Skill           : 15
-IdCounter       : 3
-Customer        : 5
-Career          : 3
-EmployeeSkill   : 82
-CustomerContact : 5
-Project         : 12
-Participation   : 46
-Assignment      : 47
-Evaluation      : 7
+Employee        : 108
+Skill           : 40
+IdCounter       : 4
+Customer        : 14
+Career          : 96
+EmployeeSkill   : 560
+CustomerContact : 26
+Project         : 45
+Participation   : 315
+Assignment      : 384
+Evaluation      : 539
 ```
 
 아래 쿼리로 직접 확인할 수 있습니다.
