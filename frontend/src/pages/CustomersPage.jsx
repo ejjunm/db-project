@@ -67,25 +67,61 @@ function CustomerDetails({ customer, onCustomerSaved }) {
   </div>
 }
 
+const nameKey = (name) => name.replace(/\s+/g, '').toLowerCase()
+
+// A customer is only useful once someone can give its customer evaluations, so the first contact
+// is registered together with it (it can still be added later from the details pane).
+function CustomerCreateForm({ customers, onCreated, onClose }) {
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(event) {
+    event.preventDefault()
+    if (busy) return
+    const values = Object.fromEntries(new FormData(event.currentTarget))
+    const customerName = values.customerName.trim()
+    const contactName = values.contactName.trim()
+    const contactInfo = values.contactInfo.trim()
+    if (!customerName) { setError('고객사명을 입력해 주세요.'); return }
+    const same = customers.find((c) => nameKey(c.customerName) === nameKey(customerName))
+    if (same) { setError(`이미 등록된 고객사입니다: ${same.customerName} (고객사 번호 ${same.customerId})`); return }
+    if (!contactName && contactInfo) { setError('연락처를 입력했다면 담당자명도 입력해 주세요.'); return }
+    const contactLine = contactName ? `담당자: ${contactName}` : '담당자는 나중에 등록합니다.'
+    if (!window.confirm(`${customerName} 고객사를 등록하시겠습니까?\n${contactLine}`)) return
+    setBusy(true); setError('')
+    let created
+    try {
+      created = await api('/customers', { method: 'POST', body: { customerName } })
+      if (contactName) await api(`/customers/${created.customerId}/contacts`, { method: 'POST', body: { contactName, contactInfo: contactInfo || null } })
+      onCreated(created.customerId, `${customerName} 고객사를 등록했습니다.${contactName ? '' : ' 고객평가를 받으려면 담당자를 등록해 주세요.'}`)
+    } catch (failure) {
+      // The customer may already exist when only the contact failed; open it so the contact can be retried.
+      if (created) onCreated(created.customerId, `고객사는 등록했지만 담당자 등록에 실패했습니다: ${failure.message}`)
+      else setError(failure.message)
+    } finally { setBusy(false) }
+  }
+  return <form className="panel form-panel" onSubmit={submit}>
+    <h2>새 고객사 등록</h2>
+    <p className="help-text">프로젝트 발주처를 등록합니다. 고객평가는 이 고객사의 담당자 이름으로 입력하므로 담당자도 함께 등록해 두는 것이 좋습니다.</p>
+    {error && <p className="form-message error" role="alert">{error}</p>}
+    <fieldset disabled={busy}>
+      <label className="field">고객사명<input name="customerName" maxLength={100} required autoFocus placeholder="예: 한빛캐피탈" /></label>
+      <div className="form-grid"><label className="field">담당자명 (선택)<input name="contactName" maxLength={50} /></label>
+        <label className="field">담당자 연락처 (선택)<input name="contactInfo" maxLength={100} placeholder="부서·직급 · 전화번호 · 이메일" /></label></div>
+      <div className="form-actions"><button type="button" className="button ghost" onClick={onClose}>취소</button><button className="button primary">{busy ? '등록 중…' : '고객사 등록'}</button></div>
+    </fieldset>
+  </form>
+}
+
 export default function CustomersPage() {
   const customers = useResource('/customers')
   const [selectedId, setSelectedId] = useState(null)
+  const [creating, setCreating] = useState(false)
   const [filter, setFilter] = useState('')
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const selected = customers.data?.find((item) => item.customerId === selectedId)
-  async function create(event) {
-    event.preventDefault()
-    if (busy) return
-    const form = event.currentTarget
-    const customerName = new FormData(form).get('customerName').trim()
-    if (!customerName) { setError('고객사명을 입력해 주세요.'); return }
-    setBusy(true); setError(''); setNotice('')
-    try {
-      const result = await api('/customers', { method: 'POST', body: { customerName } })
-      form.reset(); setSelectedId(result.customerId); setFilter(''); customers.reload(); setNotice('고객사를 등록했습니다. 담당자도 등록할 수 있습니다.')
-    } catch (failure) { setError(failure.message) } finally { setBusy(false) }
+  function created(customerId, message) {
+    setCreating(false); setSelectedId(customerId); setFilter(''); customers.reload(); setError(''); setNotice(message)
   }
   const visible = customers.data?.filter((c) => c.customerName.toLowerCase().includes(filter.trim().toLowerCase())) || []
   return <section className="content-page">
@@ -93,16 +129,16 @@ export default function CustomersPage() {
     {error && <p className="form-message error" role="alert">{error}</p>}{notice && <p className="form-message success" role="status">{notice}</p>}
     <RemoteState resource={customers}><div className="permission-layout">
       <section className="panel list-panel">
-        <div className="list-panel-head"><h2>고객사</h2><span>{customers.data?.length ?? 0}개</span></div>
-        <div className="list-panel-search"><input aria-label="고객사 찾기" placeholder="고객사 이름 검색" value={filter} onChange={(event) => setFilter(event.target.value)} /></div>
-        <div className="account-list scroll">{visible.map((c) => <button key={c.customerId} className={selectedId === c.customerId ? 'selected' : ''} onClick={() => { setSelectedId(c.customerId); setError(''); setNotice('') }}><span className="employee-avatar">{c.customerName.charAt(0)}</span><span><strong>{c.customerName}</strong><small>고객사 번호 {c.customerId}</small></span></button>)}
+        <div className="list-panel-head"><h2>고객사</h2><span>{customers.data?.length ?? 0}개</span>
+          <button type="button" className="button primary compact" onClick={() => { setCreating(true); setSelectedId(null); setError(''); setNotice('') }}>새 고객사 등록</button></div>
+        <div className="list-panel-search"><input type="search" aria-label="고객사 찾기" placeholder="목록에서 고객사 찾기" value={filter} onChange={(event) => setFilter(event.target.value)} /></div>
+        <div className="account-list scroll">{visible.map((c) => <button key={c.customerId} className={selectedId === c.customerId ? 'selected' : ''} onClick={() => { setSelectedId(c.customerId); setCreating(false); setError(''); setNotice('') }}><span className="employee-avatar">{c.customerName.charAt(0)}</span><span><strong>{c.customerName}</strong><small>고객사 번호 {c.customerId}</small></span></button>)}
           {customers.data && !visible.length && <p className="empty-state">조회된 고객사가 없습니다.</p>}
         </div>
-        <form className="list-panel-foot" onSubmit={create}><fieldset disabled={busy}>
-          <label className="field">새 고객사 등록<span className="input-with-action"><input name="customerName" maxLength={100} placeholder="고객사명" required /><button className="button primary">등록</button></span></label>
-        </fieldset></form>
       </section>
-      {selected ? <CustomerDetails key={selected.customerId} customer={selected} onCustomerSaved={(name) => { customers.reload(); setNotice(`${name} 고객사 정보를 저장했습니다.`) }} /> : <div className="panel empty-state select-hint"><strong>고객사를 선택해 주세요</strong><p>왼쪽 목록에서 고객사를 선택하면 고객사명과 담당자를 관리할 수 있습니다.</p></div>}
+      {creating ? <CustomerCreateForm customers={customers.data || []} onCreated={created} onClose={() => setCreating(false)} />
+        : selected ? <CustomerDetails key={selected.customerId} customer={selected} onCustomerSaved={(name) => { customers.reload(); setNotice(`${name} 고객사 정보를 저장했습니다.`) }} />
+        : <div className="panel empty-state select-hint"><strong>고객사를 선택해 주세요</strong><p>왼쪽 목록에서 고객사를 선택하면 고객사명과 담당자를 관리할 수 있습니다. 새 발주처는 목록 위의 새 고객사 등록 버튼으로 등록합니다.</p></div>}
     </div></RemoteState>
   </section>
 }

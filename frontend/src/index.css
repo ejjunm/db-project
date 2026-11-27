@@ -291,6 +291,7 @@ tr.editing td { background: var(--brand-soft); }
 .list-panel { position: sticky; top: 84px; display: flex; flex-direction: column; overflow: hidden; }
 .list-panel-head { display: flex; align-items: baseline; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid var(--line-soft); }
 .list-panel-head h2 { margin: 0; font-size: 15px; }
+.list-panel-head .button { margin-left: auto; }.list-panel-head span + .button { margin-left: 10px; }.list-panel-head h2 + span { margin-left: 8px; margin-right: auto; }
 .list-panel-head span { color: var(--muted); font-size: 12px; }
 .list-panel-search { padding: 12px 18px; border-bottom: 1px solid var(--line-soft); }
 .list-panel-search input { width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 13px; outline: none; }
