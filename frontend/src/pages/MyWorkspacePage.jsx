@@ -7,7 +7,8 @@ import Icon from '../components/Icon'
 import { PersonalCareers, PersonalSkills } from '../components/PersonalCareerSkills'
 import { api } from '../services/api'
 import { sessionUser } from '../services/auth'
-import { EDUCATIONS, EVALUATION_TYPES, passwordError } from '../services/domain'
+import { EDUCATIONS, EVALUATION_TYPES, passwordError, todaySeoul } from '../services/domain'
+import { canEvaluate, evaluationOpenDate } from '../services/evaluations'
 
 const TABS = [['info', '기본 정보'], ['skills', '보유 기술'], ['careers', '입사 전 경력'], ['password', '비밀번호']]
 
@@ -79,13 +80,23 @@ function Profile({ user, onUserChange }) {
 function Records({ mode }) {
   const history = mode === 'history'
   const resource = useResource(history ? '/history/me' : '/evaluations/me')
+  const today = todaySeoul()
   const header = history
-    ? <PageHeader eyebrow="MY HISTORY" title="내 참여 이력" description="내가 참여한 프로젝트와 직무, 투입 기간입니다." actions={<Link className="button primary" to="/evaluations/new"><Icon name="pen" />평가 작성</Link>} />
+    ? <PageHeader eyebrow="MY HISTORY" title="내 참여 이력" description="내가 참여한 프로젝트와 직무, 투입 기간입니다. 평가할 수 있는 프로젝트는 평가 열에서 바로 작성할 수 있습니다." />
     : <PageHeader eyebrow="MY EVALUATIONS" title="내가 작성한 평가" description="내가 작성했거나 PM으로서 대신 입력한 평가입니다. 등록한 평가는 화면에서 수정·삭제할 수 없습니다." actions={<Link className="button primary" to="/evaluations/new"><Icon name="pen" />평가 작성</Link>} />
+  // A project can have several assignment rows; show its evaluation action only once.
+  const seen = new Set()
+  function evaluationCell(row) {
+    if (seen.has(row.projectId)) return null
+    seen.add(row.projectId)
+    return canEvaluate(row.projectActualEndDate, today)
+      ? <Link to={`/evaluations/new?projectId=${encodeURIComponent(row.projectId)}`}>평가 작성 →</Link>
+      : <span className="muted-note">{evaluationOpenDate(row.projectActualEndDate)}부터</span>
+  }
   return <section className="content-page">{header}
-    <RemoteState resource={resource}><div className="panel table-panel"><div className="panel-heading"><h2>{history ? '참여 이력' : '평가 내역'} · {resource.data?.length ?? 0}건</h2></div><div className="table-scroll"><table><thead><tr><th>프로젝트</th>{history ? <><th>직무</th><th>투입 기간</th><th>평가</th></> : <><th>유형 / 대상</th><th>업무 평가</th><th>소통 평가</th><th>평가일</th></>}</tr></thead><tbody>
-      {resource.data?.map((row) => <tr key={history ? row.assignmentId : row.evaluationId}><td><strong>{row.projectName}</strong><br />{row.projectId}</td>{history ? <><td>{row.role}</td><td>{row.assignStartDate} ~ {row.assignEndDate}</td><td><Link to={`/evaluations/new?projectId=${encodeURIComponent(row.projectId)}`}>평가 작성 →</Link></td></> : <><td>{EVALUATION_TYPES[row.evaluationType]}<br />{row.evaluateeEmployeeName}</td><td className="wrap-cell">{row.workScore} / 5<p>{row.workComment}</p></td><td className="wrap-cell">{row.commScore} / 5<p>{row.commComment}</p></td><td>{row.evaluationDate}</td></>}</tr>)}
-      {resource.data?.length === 0 && <tr><td colSpan={history ? 4 : 5} className="empty-cell">등록된 {history ? '참여 이력' : '평가'}이 없습니다.</td></tr>}
+    <RemoteState resource={resource}><div className="panel table-panel"><div className="panel-heading"><h2>{history ? '참여 이력' : '평가 내역'} · {resource.data?.length ?? 0}건</h2></div><div className="table-scroll"><table><thead><tr><th>프로젝트</th>{history ? <><th>직무</th><th>투입 기간</th><th>평가</th></> : <><th>유형</th><th>대상</th><th>업무 평가</th><th>소통 평가</th><th>평가일</th></>}</tr></thead><tbody>
+      {resource.data?.map((row) => <tr key={history ? row.assignmentId : row.evaluationId}><td><strong>{row.projectName}</strong><br />{row.projectId}</td>{history ? <><td>{row.role}</td><td>{row.assignStartDate} ~ {row.assignEndDate}</td><td>{evaluationCell(row)}</td></> : <><td>{EVALUATION_TYPES[row.evaluationType]}</td><td>{row.evaluateeEmployeeName}</td><td className="wrap-cell">{row.workScore} / 5<p>{row.workComment}</p></td><td className="wrap-cell">{row.commScore} / 5<p>{row.commComment}</p></td><td>{row.evaluationDate}</td></>}</tr>)}
+      {resource.data?.length === 0 && <tr><td colSpan={history ? 4 : 6} className="empty-cell">{history ? '참여 이력이 없습니다.' : '등록된 평가가 없습니다.'}</td></tr>}
     </tbody></table></div></div></RemoteState>
   </section>
 }
