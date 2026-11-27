@@ -16,6 +16,11 @@ export default function HistoryManagementPage() {
   const employeeId = params.get('employeeId') || ''
   const date = params.get('date') || todaySeoul()
   const employees = useResource(mode === 'employee' ? '/employees' : null)
+  // Whole-period incentive data has every employee's assignments; used only to order the picker.
+  const totals = useResource(mode === 'employee' ? '/history/incentive' : null)
+  const projectCounts = Object.fromEntries((totals.data?.employees || []).map((e) => [e.employeeId, new Set(e.assignments.map((a) => a.projectId)).size]))
+  const count = (employee) => projectCounts[employee.employeeId] ?? 0
+  const ordered = employees.data && [...employees.data].sort((a, b) => count(b) - count(a) || a.employeeName.localeCompare(b.employeeName, 'ko'))
   const invalid = mode === 'date' ? historyDateError(date, todaySeoul())
     : employeeId && !/^\d{8}$/.test(employeeId) ? '직원번호는 8자리 숫자입니다.' : ''
   const path = invalid ? null : mode === 'date' ? `/history/assignments${query({ date })}`
@@ -48,9 +53,10 @@ export default function HistoryManagementPage() {
     {(error || invalid) && <p className="form-message error" role="alert">{error || invalid}</p>}
     {mode === 'employee' ? <RemoteState resource={employees}>
       <div className="panel filter-panel" key={`employee:${employeeId}`}>
-        <label>직원{employees.data && <SearchSelect items={employees.data} value={employeeId} onChange={pickEmployee}
-          getKey={(employee) => employee.employeeId} getLabel={(employee) => employee.employeeName} getDetail={(employee) => `${employee.jobGroup} · ${employee.employmentStatus}`} />}</label>
-        <p className="help-text">이름이나 직원번호를 입력해 고르면 바로 조회합니다. 퇴직 직원의 이력도 조회할 수 있습니다.</p>
+        <label>직원{ordered && <SearchSelect items={ordered} value={employeeId} onChange={pickEmployee}
+          getKey={(employee) => employee.employeeId} getLabel={(employee) => employee.employeeName}
+          getDetail={(employee) => `${totals.data ? `참여 ${count(employee)}건 · ` : ''}${employee.jobGroup} · ${employee.employmentStatus}`} />}</label>
+        <p className="help-text">참여 프로젝트가 많은 직원부터 보입니다. 이름이나 직원번호를 입력해 고르면 바로 조회합니다. 퇴직 직원의 이력도 조회할 수 있습니다.</p>
       </div>
     </RemoteState> : <form className="panel filter-panel" onSubmit={submit} key={`date:${date}`}>
       <label>조회 날짜<input name="date" type="date" defaultValue={date} max={todaySeoul()} required /></label><button className="button primary">조회</button>

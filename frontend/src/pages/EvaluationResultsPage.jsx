@@ -10,6 +10,7 @@ import { EVALUATION_TYPES } from '../services/domain'
 import { evaluationResultError } from '../services/evaluations'
 import { downloadCsv, evaluationCsv } from '../services/reporting'
 
+// Only developers are ever assigned (DAR-008), so other job groups never have evaluations to show.
 // Evaluations exist only for projects the evaluatee took part in, so once an employee is picked
 // the project choices shrink to that employee's projects (from their assignment history).
 function ResultFilters({ filters, employees, projects, user, onSearch, onReset }) {
@@ -66,10 +67,10 @@ export default function EvaluationResultsPage({ user }) {
   return <section className="content-page">
     <PageHeader eyebrow="EVALUATION REPORT" title="평가 결과" description="직원 또는 프로젝트별 평가 내역과 유형별 평균을 확인합니다. 인사고과의 근거 자료로 활용됩니다." actions={<Link className="button ghost" to={`/evaluations/new${query({ projectId: filters.projectId })}`}>평가 작성</Link>} />
     <RemoteState resource={employees}><RemoteState resource={projects}>
-      {employees.data && projects.data && <ResultFilters key={params.toString()} filters={filters} employees={employees.data} projects={projects.data.projects} user={user}
+      {employees.data && projects.data && <ResultFilters key={params.toString()} filters={filters} employees={employees.data.filter((employee) => employee.jobGroup === '개발')} projects={projects.data.projects} user={user}
         onSearch={search} onReset={() => { setError(''); setNotice(''); setParams({}) }} />}
     </RemoteState></RemoteState>
-    <p className="help-text">직원을 고르면 그 직원이 참여한 프로젝트만 선택할 수 있습니다. 직원과 프로젝트를 모두 선택하면 두 조건에 해당하는 평가만 조회합니다. 본인이 받은 평가는 내역과 평균에서 제외됩니다. 잘못 등록된 평가는 내역의 삭제 버튼으로 지울 수 있습니다.</p>
+    <p className="help-text">프로젝트에 투입되는 개발 직군 직원만 고를 수 있으며(퇴직자 포함), 직원을 고르면 그 직원이 참여한 프로젝트만 선택할 수 있습니다. 직원과 프로젝트를 모두 선택하면 두 조건에 해당하는 평가만 조회합니다. 본인이 받은 평가는 내역과 평균에서 제외됩니다. 잘못 등록된 평가는 내역의 삭제 버튼으로 지울 수 있습니다.</p>
     {error && <p className="form-message error" role="alert">{error}</p>}{notice && <p className="form-message success" role="status">{notice}</p>}
     {invalid ? <p className="form-message" role="status">{invalid}</p> : <RemoteState resource={results}>{results.data && <>
       <div className="panel table-panel"><div className="panel-heading"><h2>유형별 평균</h2>
