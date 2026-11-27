@@ -5,7 +5,7 @@
 - 환경: Oracle AI Database 26ai Free 23.26.3(팀 기준과 같은 버전), JDK 21, Spring Boot 3.5.16, ojdbc11 23.7, React 화면(`vite build` 결과물)
 - DB 준비: 팀 스크립트 `00_reset → 01_create_tables → 02_insert_data`를 실행했고 오류는 0건이다. `03_verify`는 PASS 28, FAIL 0이다.
 - 자동 테스트: `mvn test` 117개 통과
-- 참고: 이 문서의 결과는 2026-11-25 시연 데이터 재구성 전 시드 기준이다. 재구성한 시드(직원 108명, 프로젝트 45건)의 DB 스크립트 검증 결과는 [database/README.md](../database/README.md) 5절에 있다.
+- 참고: 이 문서의 결과는 2026-11-25 시연 데이터 재구성 전 시드 기준이다. 재구성한 시드(직원 108명, 프로젝트 52건)의 DB 스크립트 검증 결과는 [database/README.md](../database/README.md) 5절에 있다.
 
 ## 1. API 기능 (40/40 통과)
 

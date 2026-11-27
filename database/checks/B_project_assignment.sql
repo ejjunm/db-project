@@ -36,8 +36,8 @@ EXEC :today := '2026-12-10';
 
 PROMPT
 PROMPT [B-01] 프로젝트 목록 + 상태
-PROMPT 기대: 수행 중 12건(P2026001~P2026003, P2026008, P2026011~P2026018) / 중단 P2025008·P2026009
-PROMPT       예정 P2027001~P2027003 / 나머지 28건 종료
+PROMPT 기대: 수행 중 12건(P2026001~P2026003, P2026008, P2026011~P2026018) / 중단 P2025013·P2026009
+PROMPT       예정 P2027001~P2027003 / 나머지 35건 종료
 
 SELECT p.ProjectID,
        p.ProjectName,
@@ -58,7 +58,7 @@ SELECT p.ProjectID,
 
 PROMPT
 PROMPT [B-01] 상태별 건수 (SFR-003-04 수행 중 프로젝트 수)
-PROMPT 기대: 수행 중 12 / 예정 3 / 종료 28 / 중단 2
+PROMPT 기대: 수행 중 12 / 예정 3 / 종료 35 / 중단 2
 
 SELECT Status, COUNT(*) AS ProjectCount
   FROM (
@@ -100,7 +100,7 @@ SELECT p.ProjectID, p.ProjectName
 
 PROMPT
 PROMPT [B-02] 프로젝트 상세 + 평가 등록 여부
-PROMPT 기대: 평가가 있는 종료·중단 프로젝트 28건은 1 (P2026007은 PM평가만 있어도 1)
+PROMPT 기대: 평가가 있는 종료·중단 프로젝트 35건은 1 (P2026007은 PM평가만 있어도 1)
 PROMPT       P2026010(11/20 종료, 평가 전)·P2026009(중단)·수행 중·예정 프로젝트는 0
 
 SELECT p.ProjectID,
@@ -301,7 +301,7 @@ ROLLBACK TO SAVEPOINT b06;
 
 PROMPT
 PROMPT [B-07/B-08] 중단 수정·취소 가능 여부: 중단된 프로젝트 + 평가 없음
-PROMPT 기대: P2026009 = 1 (평가 없음) / P2025008 = 0 (PM평가가 등록되어 일자 수정 불가)
+PROMPT 기대: P2026009 = 1 (평가 없음) / P2025013 = 0 (PM평가가 등록되어 일자 수정 불가)
 
 SELECT p.ProjectID,
        CASE

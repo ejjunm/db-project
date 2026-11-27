@@ -16,3 +16,6 @@ target/
 application-local.yml
 *.log
 *.class
+
+# Python
+__pycache__/

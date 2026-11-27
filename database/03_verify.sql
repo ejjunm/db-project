@@ -126,13 +126,13 @@ WITH SeedCounts AS (
     UNION ALL
     SELECT 'CustomerContact', 26, COUNT(*) FROM CustomerContact
     UNION ALL
-    SELECT 'Project', 45, COUNT(*) FROM Project
+    SELECT 'Project', 52, COUNT(*) FROM Project
     UNION ALL
-    SELECT 'Participation', 316, COUNT(*) FROM Participation
+    SELECT 'Participation', 338, COUNT(*) FROM Participation
     UNION ALL
-    SELECT 'Assignment', 384, COUNT(*) FROM Assignment
+    SELECT 'Assignment', 402, COUNT(*) FROM Assignment
     UNION ALL
-    SELECT 'Evaluation', 540, COUNT(*) FROM Evaluation
+    SELECT 'Evaluation', 582, COUNT(*) FROM Evaluation
 )
 SELECT
     TableName,
@@ -309,7 +309,7 @@ ORDER BY ProjectID;
 -- ------------------------------------------------------------
 -- D-4. 데이터 기준일과 최종 시연일의 프로젝트 상태 비교
 -- 두 날짜 사이에 착수·종료 경계를 두지 않았으므로 결과가 같아야 함
--- 날짜별 예상: 수행 중 12건, 종료 28건, 중단 2건, 예정 3건
+-- 날짜별 예상: 수행 중 12건, 종료 35건, 중단 2건, 예정 3건
 -- ------------------------------------------------------------
 WITH DemoDates AS (
     SELECT DATE '2026-11-25' AS DemoDate FROM dual
@@ -319,7 +319,7 @@ WITH DemoDates AS (
 ExpectedStates AS (
     SELECT '수행 중' AS ProjectStatus, 12 AS ExpectedCount FROM dual
     UNION ALL
-    SELECT '종료', 28 FROM dual
+    SELECT '종료', 35 FROM dual
     UNION ALL
     SELECT '중단', 2 FROM dual
     UNION ALL
