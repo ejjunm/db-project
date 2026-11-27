@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import useResource from '../hooks/useResource'
 import RemoteState from '../components/RemoteState'
 import PageHeader from '../components/PageHeader'
+import SearchSelect from '../components/SearchSelect'
 import { api, query } from '../services/api'
 import { JOB_GROUPS } from '../services/domain'
 import { hrChanges, TECH_GRADES } from '../services/employeeForms'
@@ -83,19 +84,22 @@ function EmployeeEditor({ employeeId, user, onChanged }) {
 export default function PermissionManagementPage({ user }) {
   const [filters, setFilters] = useState({})
   const employees = useResource(`/employees${query(filters)}`)
+  const everyone = useResource('/employees')
   const skills = useResource('/skills')
   const [selected, setSelected] = useState('')
   function search(event) {
     event.preventDefault()
     const values = Object.fromEntries(new FormData(event.currentTarget))
-    const next = { ...values, employeeName: values.employeeName.trim() }
+    const next = values
     setFilters(next); setSelected('')
     if (query(next) === query(filters)) employees.reload()
   }
   return <section className="content-page">
     <PageHeader eyebrow="EMPLOYEES" title="직원 검색·권한" description="직원을 검색해 인사정보·경력·보유 기술을 확인하고, 권한과 재직 상태를 관리합니다." />
     <form className="panel filter-panel" key={JSON.stringify(filters)} onSubmit={search}>
-      <label>직원 이름<input name="employeeName" defaultValue={filters.employeeName || ''} placeholder="이름 일부" /></label>
+      <label>직원 이름{everyone.data ? <SearchSelect items={everyone.data} value={selected} onChange={setSelected}
+        getKey={(e) => e.employeeId} getLabel={(e) => e.employeeName} getDetail={(e) => `${e.jobGroup} · ${e.techGrade || '등급 미정'} · ${e.employmentStatus}`} />
+        : <input disabled placeholder="직원 목록 불러오는 중…" />}</label>
       <label>직군<select name="jobGroup" defaultValue={filters.jobGroup || ''}><option value="">전체</option>{JOB_GROUPS.map((group) => <option key={group}>{group}</option>)}</select></label>
       <label>기술등급<select name="techGrade" defaultValue={filters.techGrade || ''}><option value="">전체</option>{TECH_GRADES.map((grade) => <option key={grade}>{grade}</option>)}</select></label>
       <label>재직 상태<select name="status" defaultValue={filters.status || ''}><option value="">전체</option><option>재직</option><option>퇴직</option></select></label>
@@ -106,7 +110,7 @@ export default function PermissionManagementPage({ user }) {
       <div className="list-panel-head"><h2>직원</h2><span>{employees.data?.length || 0}명</span></div>
       <div className="account-list scroll">{employees.data?.map((e) => <button key={e.employeeId} className={selected === e.employeeId ? 'selected' : ''} onClick={() => setSelected(e.employeeId)}><span className="employee-avatar">{e.employeeName.charAt(0)}</span><span><strong>{e.employeeName}</strong><small>{e.employeeId} · {e.jobGroup} · {e.techGrade || '등급 미정'}</small></span>{e.employmentStatus !== '재직' && <span className="state-tag off">{e.employmentStatus}</span>}</button>)}{employees.data?.length === 0 && <p className="empty-state">조건에 맞는 직원이 없습니다.</p>}</div>
     </section></RemoteState>
-      {selected ? <EmployeeEditor key={selected} employeeId={selected} user={user} onChanged={employees.reload} /> : <div className="panel empty-state select-hint"><strong>직원을 선택해 주세요</strong><p>왼쪽 목록에서 직원을 선택하면 인사정보, 경력, 보유 기술과 관리 메뉴가 표시됩니다.</p></div>}
+      {selected ? <EmployeeEditor key={selected} employeeId={selected} user={user} onChanged={() => { employees.reload(); everyone.reload() }} /> : <div className="panel empty-state select-hint"><strong>직원을 선택해 주세요</strong><p>왼쪽 목록에서 직원을 선택하면 인사정보, 경력, 보유 기술과 관리 메뉴가 표시됩니다.</p></div>}
     </div>
   </section>
 }

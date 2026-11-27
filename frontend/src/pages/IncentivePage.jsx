@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import useResource from '../hooks/useResource'
 import RemoteState from '../components/RemoteState'
 import PageHeader from '../components/PageHeader'
+import SearchSelect from '../components/SearchSelect'
 import { query } from '../services/api'
 import { EVALUATION_TYPES, todaySeoul } from '../services/domain'
 import { downloadCsv, incentiveCsv, incentivePresets, incentiveSummary, periodError } from '../services/reporting'
@@ -39,7 +40,7 @@ function EmployeeDetail({ employee, user }) {
 export default function IncentivePage({ user }) {
   const [params, setParams] = useSearchParams()
   const [error, setError] = useState('')
-  const [keyword, setKeyword] = useState('')
+  const [picked, setPicked] = useState('')
   const [sort, setSort] = useState('id')
   const [opened, setOpened] = useState('')
   const from = params.get('from') || ''
@@ -48,7 +49,7 @@ export default function IncentivePage({ user }) {
   const report = useResource(invalid ? null : `/history/incentive${query({ from, to })}`)
   const presets = incentivePresets(todaySeoul())
   function apply(next) {
-    setError(''); setOpened(''); setParams(next.from ? next : {})
+    setError(''); setOpened(''); setPicked(''); setParams(next.from ? next : {})
     // Changed periods load automatically; only refresh explicitly when the period is unchanged.
     if ((next.from || '') === from && (next.to || '') === to) report.reload()
   }
@@ -59,9 +60,8 @@ export default function IncentivePage({ user }) {
     setError(failure)
     if (!failure) apply(values)
   }
-  const search = keyword.trim().toLowerCase()
   const rows = report.data ? report.data.employees.map(incentiveSummary)
-    .filter((row) => !search || `${row.employee.employeeName} ${row.employee.employeeId}`.toLowerCase().includes(search))
+    .filter((row) => !picked || row.employee.employeeId === picked)
     .sort(SORTS[sort][1]) : []
   return <section className="content-page">
     <PageHeader eyebrow="INCENTIVE" title="인센티브 기초자료" description="정한 기간에 투입된 직원의 투입 이력, 총 경력과 평가 평균을 모읍니다. 지급액은 계산하지 않습니다." />
@@ -79,9 +79,10 @@ export default function IncentivePage({ user }) {
         <p>총 경력 산정일 {report.data.careerAsOfDate} · 평균은 평가 건수로 가중한 값</p></div>
         <button type="button" className="button ghost compact" disabled={!report.data.employees.length} onClick={() => downloadCsv(`인센티브기초자료_${report.data.from ? `${report.data.from}_${report.data.to}` : '전체기간'}.csv`, incentiveCsv(report.data))}>전체 CSV 다운로드</button></div>
       <div className="table-toolbar">
-        <input type="search" value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="직원 이름 또는 번호 검색" aria-label="직원 검색" />
+        <SearchSelect items={report.data.employees} value={picked} onChange={(key) => { setPicked(key); setOpened(key) }} emptyLabel="전체 직원"
+          getKey={(employee) => employee.employeeId} getLabel={(employee) => employee.employeeName} getDetail={(employee) => employee.employmentStatus} placeholder="직원 이름 또는 번호 검색" />
         <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="정렬">{Object.entries(SORTS).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}</select>
-        {search && <span className="muted-note">{rows.length}명 표시</span>}
+        {picked && <span className="muted-note">{rows.length}명 표시</span>}
       </div>
       <div className="table-scroll"><table className="incentive-table"><thead><tr><th>직원</th><th>재직</th><th>총 경력</th><th>참여 프로젝트</th><th>평가 수</th><th>업무 평균</th><th>소통 평균</th><th></th></tr></thead><tbody>
         {rows.map((row) => { const e = row.employee; const open = opened === e.employeeId

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import useResource from '../hooks/useResource'
 import RemoteState from '../components/RemoteState'
 import PageHeader from '../components/PageHeader'
+import SearchSelect from '../components/SearchSelect'
 import { api } from '../services/api'
 import { projectError } from '../services/domain'
 
@@ -15,6 +16,7 @@ export default function ProjectCreatePage() {
     event.preventDefault()
     if (busy) return
     const data = Object.fromEntries(new FormData(event.currentTarget))
+    if (!data.customerId) { setError('고객사를 선택해 주세요.'); return }
     const body = { ...data, projectName: data.projectName.trim(), customerId: Number(data.customerId) }
     const invalid = projectError(body)
     if (invalid) { setError(invalid); return }
@@ -30,7 +32,7 @@ export default function ProjectCreatePage() {
       {error && <p className="form-message error" role="alert">{error}</p>}
       <fieldset disabled={busy || !customers.data?.length}>
         <label className="field">프로젝트명<input name="projectName" required maxLength={100} /></label>
-        <label className="field">고객사<select name="customerId" defaultValue="" required><option value="" disabled>고객사를 선택해 주세요</option>{customers.data?.map((c) => <option key={c.customerId} value={c.customerId}>{c.customerName}</option>)}</select></label>
+        <label className="field">고객사{customers.data && <SearchSelect items={customers.data} getKey={(c) => String(c.customerId)} getLabel={(c) => c.customerName} placeholder="고객사 이름 또는 번호로 검색" name="customerId" />}</label>
         <div className="form-grid"><label className="field">착수일<input name="startDate" type="date" required /></label><label className="field">종료일<input name="endDate" type="date" required /></label></div>
         <p className="form-note">프로젝트 번호(P + 연도 + 순번)는 등록할 때 자동으로 부여됩니다.</p><div className="form-actions"><Link className="button ghost" to="/projects">취소</Link><button className="button primary">{busy ? '등록 중…' : '프로젝트 등록'}</button></div>
       </fieldset>

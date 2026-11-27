@@ -332,6 +332,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .chip-button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text-2); font-size: 12px; font-weight: 600; }.chip-button:hover { border-color: var(--ink); }.chip-button.selected { border-color: var(--ink); background: var(--ink); color: #fff; }
 .table-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 24px; border-bottom: 1px solid var(--line-soft); }
 .table-toolbar input, .table-toolbar select { height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 13px; outline: none; }.table-toolbar input { flex: 1 1 220px; max-width: 320px; }
+.table-toolbar .search-select { flex: 1 1 220px; max-width: 320px; }.table-toolbar .search-select input { width: 100%; max-width: none; }
 .table-toolbar input:focus, .table-toolbar select:focus { border-color: var(--ink); }
 .incentive-table tbody tr:not(.detail-row) { cursor: pointer; }.incentive-table tr.expanded td { background: var(--surface-2); }
 .incentive-table .detail-row > td { padding: 0; white-space: normal; background: var(--surface-2); }.incentive-table .detail-row:hover > td { background: var(--surface-2); }

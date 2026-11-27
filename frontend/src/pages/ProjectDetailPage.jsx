@@ -4,6 +4,7 @@ import useResource from '../hooks/useResource'
 import RemoteState from '../components/RemoteState'
 import AssignmentsTable from '../components/AssignmentsTable'
 import PageHeader from '../components/PageHeader'
+import SearchSelect from '../components/SearchSelect'
 import { api } from '../services/api'
 import { STATUSES, todaySeoul } from '../services/domain'
 import { projectUpdateError, suspensionError } from '../services/projectActions'
@@ -14,6 +15,7 @@ function ProjectEditForm({ project, busy, onSave, onClose }) {
   function submit(event) {
     event.preventDefault()
     const values = Object.fromEntries(new FormData(event.currentTarget))
+    if (!values.customerId) { setError('고객사를 선택해 주세요.'); return }
     const body = { ...values, projectName: values.projectName.trim(), customerId: Number(values.customerId) }
     const invalid = projectUpdateError(body, project)
     setError(invalid)
@@ -23,7 +25,7 @@ function ProjectEditForm({ project, busy, onSave, onClose }) {
     {error && <p className="form-message error" role="alert">{error}</p>}
     <RemoteState resource={customers}><form onSubmit={submit}><fieldset disabled={busy || !customers.data?.length}>
       <label className="field">프로젝트명<input name="projectName" defaultValue={project.projectName} required maxLength={100} /></label>
-      <label className="field">고객사<select name="customerId" defaultValue={project.customerId} required>{customers.data?.map((c) => <option key={c.customerId} value={c.customerId}>{c.customerName}</option>)}</select></label>
+      <label className="field">고객사{customers.data && <SearchSelect items={customers.data} getKey={(c) => String(c.customerId)} getLabel={(c) => c.customerName} placeholder="고객사 이름 또는 번호로 검색" name="customerId" defaultValue={String(project.customerId)} />}</label>
       <div className="form-grid"><label className="field">시작일<input name="startDate" type="date" defaultValue={project.startDate} readOnly={project.hasEvaluation} required /></label><label className="field">종료일<input name="endDate" type="date" defaultValue={project.endDate} readOnly={project.hasEvaluation} required /></label></div>
       {project.hasEvaluation && <p className="help-text">평가가 있어 기간을 변경할 수 없습니다. 기존 고객평가와 다른 고객사로의 변경도 제한됩니다.</p>}
       <p className="help-text">기간을 줄이기 전에 해당 기간을 벗어나는 투입을 먼저 조정해 주세요.</p>
