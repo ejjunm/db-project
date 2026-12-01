@@ -3,6 +3,8 @@ package com.prampt.policy;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.prampt.auth.dto.SignupRequest;
+import com.prampt.auth.dto.SignupVerifyRequest;
+import com.prampt.employee.dto.RegisterEmployeeRequest;
 import com.prampt.career.CareerPolicy;
 import com.prampt.career.CareerPolicy.Period;
 import com.prampt.common.BusinessException;
@@ -14,7 +16,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
-/** DB 없이 검사하는 입력 규칙 단위 테스트 (직원번호, 경력, 회원가입·인사정보 요청). */
+/** DB 없이 검사하는 입력 규칙 단위 테스트 (직원번호, 경력, 회원가입·직원 등록·인사정보 요청). */
 class InputPolicyTest {
     private static final LocalDate HIRE = LocalDate.of(2026, 3, 2);
 
@@ -29,11 +31,10 @@ class InputPolicyTest {
     }
 
     @Test void employeeIdFollowsRule() {
-        assertEquals("20260001", EmployeeIdPolicy.validate(" 20260001 ", HIRE));
+        assertEquals("20260001", EmployeeIdPolicy.validate(" 20260001 "));
         for (String bad : new String[]{null, "", "2026001", "202600001", "2026A001", "20260000"}) {
-            expect("SFR-001-03", HttpStatus.BAD_REQUEST, () -> EmployeeIdPolicy.validate(bad, HIRE));
+            expect("SFR-001-03", HttpStatus.BAD_REQUEST, () -> EmployeeIdPolicy.validate(bad));
         }
-        expect("SFR-001-03", HttpStatus.BAD_REQUEST, () -> EmployeeIdPolicy.validate("20250001", HIRE));
     }
 
     @Test void careerDates() {
@@ -59,22 +60,23 @@ class InputPolicyTest {
     }
 
     private static SignupRequest signup(String email, String pw, String id, String rrn) {
-        return new SignupRequest(email, pw, id, " 김철수 ", rrn, "학사", HIRE, "개발");
+        return new SignupRequest(id, " 김철수 ", rrn, email, pw);
     }
 
     @Test void signupCheckedNormalizes() {
-        SignupRequest r = signup(" Kim@Prampt.co.kr ", "Abcd123!", "20260001", "900101-1234567").checked();
-        assertEquals("kim@prampt.co.kr", r.loginId());
-        assertEquals("9001011234567", r.rrn());
-        assertEquals("김철수", r.employeeName());
-        assertEquals("20260001", r.employeeId());
+        SignupRequest r = signup(" Kim@Prampt.co.kr ", "Abcd123!", " 20260001 ", "900101-1234567");
+        assertEquals("kim@prampt.co.kr", r.checkedLoginId());
+        SignupVerifyRequest id = r.identity().checked();
+        assertEquals("9001011234567", id.rrn());
+        assertEquals("김철수", id.employeeName());
+        assertEquals("20260001", id.employeeId());
     }
 
     @Test void signupCheckedRejects() {
-        expect("DAR-001", HttpStatus.BAD_REQUEST, () -> signup("kim", "Abcd123!", "20260001", "9001011234567").checked());
-        expect("SER-002", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "abcd1234", "20260001", "9001011234567").checked());
-        expect("DAR-002", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "Abcd123!", "20260001", "900101-123").checked());
-        expect("SFR-001-03", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "Abcd123!", "20250001", "9001011234567").checked());
+        expect("DAR-001", HttpStatus.BAD_REQUEST, () -> signup("kim", "Abcd123!", "20260001", "9001011234567").checkedLoginId());
+        expect("SER-002", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "abcd1234", "20260001", "9001011234567").checkedLoginId());
+        expect("DAR-002", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "Abcd123!", "20260001", "900101-123").identity().checked());
+        expect("SFR-001-03", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "Abcd123!", "2026001", "9001011234567").identity().checked());
     }
 
     @Test void codeValuesMatchDbDefinition() {
@@ -83,6 +85,16 @@ class InputPolicyTest {
         assertTrue("특급".matches(CodeValues.TECH_GRADE));
         assertFalse("최고급".matches(CodeValues.TECH_GRADE));
         assertTrue("연구개발".matches(CodeValues.JOB_GROUP));
+        assertTrue("인사관리".matches(CodeValues.AUTH_LEVEL));
+        assertFalse("관리자".matches(CodeValues.AUTH_LEVEL));
+    }
+
+    @Test void registerEmployeeChecked() {
+        RegisterEmployeeRequest r = new RegisterEmployeeRequest(" 신입사원 ", "010513-3529887", "학사",
+            HIRE, "개발", "").checked();
+        assertEquals("신입사원", r.employeeName());
+        assertEquals("0105133529887", r.rrn());
+        assertNull(r.techGrade(), "빈 기술등급은 미부여");
     }
 
     @Test void hrUpdateChecked() {

@@ -10,17 +10,24 @@ import org.apache.ibatis.annotations.Param;
 /** Employee 테이블 (쓰기 담당 A). SQL은 resources/mapper/employee/EmployeeMapper.xml */
 @Mapper
 public interface EmployeeMapper {
-    // A-01 회원가입, A-02 이메일 중복 확인
+    // A-19 직원 등록 (인사가 사번 발급, 계정은 아직 없음)
+    int insertRegistered(@Param("employeeId") String employeeId,
+                         @Param("employeeName") String employeeName,
+                         @Param("rrnEncrypted") String rrnEncrypted,
+                         @Param("rrnHash") String rrnHash,
+                         @Param("finalEducation") String finalEducation,
+                         @Param("hireDate") LocalDate hireDate,
+                         @Param("jobGroup") String jobGroup,
+                         @Param("techGrade") String techGrade);
+    // A-20 등록 취소 (계정 미생성 직원만). 지운 행 수
+    int deleteUnregistered(@Param("employeeId") String employeeId);
+
+    // A-01 회원가입 (본인 확인 → 계정 연결), A-02 이메일 중복 확인
     boolean existsLoginId(@Param("loginId") String loginId);
-    int insert(@Param("employeeId") String employeeId,
-               @Param("loginId") String loginId,
-               @Param("password") String passwordHash,
-               @Param("employeeName") String employeeName,
-               @Param("rrnEncrypted") String rrnEncrypted,
-               @Param("rrnHash") String rrnHash,
-               @Param("finalEducation") String finalEducation,
-               @Param("hireDate") LocalDate hireDate,
-               @Param("jobGroup") String jobGroup);
+    SignupTarget findSignupTarget(@Param("employeeId") String employeeId);
+    /** 계정이 없는 재직 직원에게만 연결. 바뀐 행이 0이면 그사이 다른 요청이 먼저 가입한 것 */
+    int activateAccount(@Param("employeeId") String employeeId, @Param("loginId") String loginId,
+                        @Param("password") String passwordHash);
 
     // A-03 로그인
     LoginAccount findLoginAccount(@Param("loginId") String loginId);

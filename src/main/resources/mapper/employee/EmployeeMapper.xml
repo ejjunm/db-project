@@ -10,21 +10,50 @@
       FROM dual
   </select>
 
-  <!-- A-01. 권한=일반직원, 재직 여부=재직, 기술등급=NULL (DAR-021). CreatedAt·UpdatedAt은 DEFAULT SYSDATE.
-       중복은 제약조건으로 막음: PK_Employee(직원번호), UQ_Employee_LoginID, UQ_Employee_RRNHash -->
-  <insert id="insert">
+  <!-- A-19 직원 등록 (인사). 직원번호는 EmployeeIdService가 같은 트랜잭션에서 채번.
+       LoginID·Password는 NULL(회원가입 전, CK_Employee_Account), 권한=일반직원, 재직 여부=재직.
+       같은 사람을 두 번 등록하면 UQ_Employee_RRNHash로 막음 -->
+  <insert id="insertRegistered">
     INSERT INTO Employee (
         EmployeeID, LoginID, Password, EmployeeName,
         RRN_Encrypted, RRN_Hash,
         FinalEducation, HireDate, JobGroup,
         AuthLevel, TechGrade, EmploymentStatus
     ) VALUES (
-        #{employeeId}, #{loginId}, #{password}, #{employeeName},
+        #{employeeId}, NULL, NULL, #{employeeName},
         #{rrnEncrypted}, #{rrnHash},
         #{finalEducation}, #{hireDate}, #{jobGroup},
-        '일반직원', NULL, '재직'
+        '일반직원', #{techGrade,jdbcType=VARCHAR}, '재직'
     )
   </insert>
+
+  <!-- A-20 잘못 등록한 직원 취소. 가입한 직원은 지우지 않고 퇴직 처리 (DAR-018).
+       경력·투입 등 연결된 데이터가 있으면 FK 위반(409) -->
+  <delete id="deleteUnregistered">
+    DELETE FROM Employee
+     WHERE EmployeeID = #{employeeId}
+       AND LoginID IS NULL
+  </delete>
+
+  <!-- A-01 본인 확인. 이름·주민번호 해시 비교는 서비스에서 (어느 쪽이 틀렸는지 알려 주지 않기 위해) -->
+  <select id="findSignupTarget" resultType="com.prampt.employee.dto.SignupTarget">
+    SELECT EmployeeID, EmployeeName, RRN_Hash AS RrnHash, HireDate, JobGroup, EmploymentStatus,
+           CASE WHEN LoginID IS NULL THEN 0 ELSE 1 END AS HasAccount
+      FROM Employee
+     WHERE EmployeeID = #{employeeId}
+  </select>
+
+  <!-- A-01 계정 연결. 조건부 UPDATE 한 문장으로 "계정 없음 확인 + 저장"을 원자적으로 처리:
+       동시에 두 번 가입해도 한쪽만 1행, 다른 쪽은 0행. 이메일 중복은 UQ_Employee_LoginID -->
+  <update id="activateAccount">
+    UPDATE Employee
+       SET LoginID   = #{loginId},
+           Password  = #{password},
+           UpdatedAt = SYSDATE
+     WHERE EmployeeID = #{employeeId}
+       AND LoginID IS NULL
+       AND EmploymentStatus = '재직'
+  </update>
 
   <!-- A-03 -->
   <select id="findLoginAccount" resultType="com.prampt.employee.dto.LoginAccount">
@@ -114,6 +143,15 @@
       <if test="cond.status != null and cond.status != ''">
         AND e.EmploymentStatus = #{cond.status}
       </if>
+      <if test="cond.authLevel != null and cond.authLevel != ''">
+        AND e.AuthLevel = #{cond.authLevel}
+      </if>
+      <if test="cond.hasAccount != null and cond.hasAccount">
+        AND e.LoginID IS NOT NULL
+      </if>
+      <if test="cond.hasAccount != null and !cond.hasAccount">
+        AND e.LoginID IS NULL
+      </if>
       <if test="cond.skillId != null">
         AND e.EmployeeID IN (SELECT es.EmployeeID
                                FROM EmployeeSkill es
@@ -123,9 +161,9 @@
      ORDER BY e.EmployeeID
   </select>
 
-  <!-- 보유 기술 (A-05, A-14). Skill은 C 담당 테이블이라 읽기만 -->
+  <!-- 보유 기술 (A-05, A-14). 본인이 요청해 검토중인 기술도 함께 (상태로 구분) -->
   <select id="findSkills" resultType="com.prampt.employee.dto.SkillItem">
-    SELECT s.SkillID, s.SkillName, s.Category
+    SELECT s.SkillID, s.SkillName, s.Category, s.Status
       FROM EmployeeSkill es
       JOIN Skill s ON s.SkillID = es.SkillID
      WHERE es.EmployeeID = #{employeeId}
@@ -134,7 +172,7 @@
 
   <!-- 같은 직원의 정보·경력 쓰기를 직렬화 (경력 겹침 검사, 인사정보 변경 중 동시 수정 방지) -->
   <select id="lockForUpdate" resultType="com.prampt.employee.dto.EmployeeLock" flushCache="true" useCache="false">
-    SELECT EmployeeID, HireDate, JobGroup, EmploymentStatus, Password
+    SELECT EmployeeID, HireDate, JobGroup, EmploymentStatus, Password, AuthLevel
       FROM Employee
      WHERE EmployeeID = #{employeeId}
        FOR UPDATE
@@ -189,9 +227,14 @@
   </update>
 
   <!-- ===================== A-11, A-12 보유 기술 ===================== -->
-  <!-- 이미 가진 기술은 PK_EmployeeSkill 위반(409), 없는 기술은 FK 위반(404) -->
+  <!-- 이미 가진 기술은 PK_EmployeeSkill 위반(409). 승인된 기술 또는 본인이 요청한 검토중 기술만 추가 가능하고,
+       없거나 남이 요청한 검토중 기술이면 0행(404) -->
   <insert id="insertSkill">
-    INSERT INTO EmployeeSkill (EmployeeID, SkillID) VALUES (#{employeeId}, #{skillId})
+    INSERT INTO EmployeeSkill (EmployeeID, SkillID)
+    SELECT #{employeeId}, s.SkillID
+      FROM Skill s
+     WHERE s.SkillID = #{skillId}
+       AND (s.Status = '승인' OR s.RequestedBy = #{employeeId})
   </insert>
 
   <delete id="deleteSkill">

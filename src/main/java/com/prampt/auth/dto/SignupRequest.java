@@ -1,35 +1,29 @@
 package com.prampt.auth.dto;
 
-import com.prampt.common.code.CodeValues;
 import com.prampt.common.security.EmailPolicy;
 import com.prampt.common.security.PasswordPolicy;
-import com.prampt.common.security.RrnCipher;
-import com.prampt.employee.EmployeeIdPolicy;
 import jakarta.validation.constraints.*;
-import java.time.LocalDate;
 
-/** A-01 회원가입 요청. loginId = 이메일. 직원번호는 발급받은 번호를 입력. */
+/**
+ * A-01 회원가입 2단계 (계정 만들기). loginId = 이메일.
+ * 직원번호·이름·주민번호는 1단계와 같은 값을 다시 보내고 서버가 한 번 더 본인 확인합니다
+ * (1단계 결과를 세션에 들고 있지 않아도 되고, 2단계만 따로 호출해도 우회되지 않음).
+ * 학력·입사일·직군은 인사가 등록한 값을 쓰므로 받지 않습니다.
+ */
 public record SignupRequest(
-    @NotBlank String loginId,
-    @NotBlank String password,
     @NotBlank String employeeId,
     @NotBlank @Size(max = 50) String employeeName,
     @NotBlank String rrn,
-    @NotBlank @Pattern(regexp = CodeValues.FINAL_EDUCATION) String finalEducation,
-    @NotNull LocalDate hireDate,
-    @NotBlank @Pattern(regexp = CodeValues.JOB_GROUP) String jobGroup
+    @NotBlank String loginId,
+    @NotBlank String password
 ) {
-    /**
-     * 업무 규칙 검사 + 값 정리. 서비스 첫 줄에서 호출합니다.
-     * 이메일 소문자, 주민번호 숫자 13자리, 이름 앞뒤 공백 제거한 새 객체를 돌려줍니다.
-     * 실패: DAR-001(이메일) / SER-002(비밀번호) / DAR-002(주민번호) / SFR-001-03(직원번호) 400.
-     * 중복(이메일·직원번호·주민번호 해시)은 DB UNIQUE/PK로 409.
-     */
-    public SignupRequest checked() {
-        String email = EmailPolicy.normalize(loginId);
+    public SignupVerifyRequest identity() {
+        return new SignupVerifyRequest(employeeId, employeeName, rrn);
+    }
+
+    /** 이메일 소문자 정리(DAR-001), 비밀번호 규칙(SER-002). 실패하면 400 */
+    public String checkedLoginId() {
         PasswordPolicy.validate(password);
-        String rrnDigits = RrnCipher.normalize(rrn);
-        String id = EmployeeIdPolicy.validate(employeeId, hireDate);
-        return new SignupRequest(email, password, id, employeeName.strip(), rrnDigits, finalEducation, hireDate, jobGroup);
+        return EmailPolicy.normalize(loginId);
     }
 }
