@@ -2,6 +2,7 @@ import { PERMISSIONS } from './permissions.js'
 
 // Sidebar groups. Create/edit screens are reached from buttons on their list page,
 // so `match` keeps the parent menu highlighted on those child routes.
+// The groups are the same for every role; each role only sees the items it may use.
 export const MENU_GROUPS = [
   { label: '홈', items: [
     { to: '/dashboard', label: '대시보드', icon: 'dashboard', permission: PERMISSIONS.DASHBOARD_VIEW },

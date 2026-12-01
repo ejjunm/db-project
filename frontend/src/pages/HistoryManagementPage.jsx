@@ -7,12 +7,15 @@ import PageHeader from '../components/PageHeader'
 import SearchSelect from '../components/SearchSelect'
 import { query } from '../services/api'
 import { todaySeoul } from '../services/domain'
+import { hasPermission, PERMISSIONS } from '../services/permissions'
 import { historyDateError } from '../services/reporting'
 
-export default function HistoryManagementPage() {
+export default function HistoryManagementPage({ permissions }) {
   const [params, setParams] = useSearchParams()
   const [error, setError] = useState('')
-  const mode = params.get('mode') === 'date' ? 'date' : 'employee'
+  // Staffing on a given date is an operations view for executives; HR uses the per-employee history (career records).
+  const byDate = hasPermission(permissions, PERMISSIONS.HISTORY_BY_DATE)
+  const mode = byDate && params.get('mode') === 'date' ? 'date' : 'employee'
   const employeeId = params.get('employeeId') || ''
   const date = params.get('date') || todaySeoul()
   const employees = useResource(mode === 'employee' ? '/employees' : null)
@@ -48,7 +51,7 @@ export default function HistoryManagementPage() {
     <PageHeader eyebrow="ASSIGNMENT HISTORY" title="투입 이력 조회" description="직원별 전체 투입 이력이나, 특정 날짜에 누가 어느 프로젝트에 어떤 직무로 투입돼 있었는지 조회합니다." />
     <div className="tabs" role="tablist" aria-label="이력 조회 방식">
       <button type="button" role="tab" aria-selected={mode === 'employee'} className={mode === 'employee' ? 'active' : ''} onClick={() => changeMode('employee')}>직원별 조회</button>
-      <button type="button" role="tab" aria-selected={mode === 'date'} className={mode === 'date' ? 'active' : ''} onClick={() => changeMode('date')}>특정 날짜 조회</button>
+      {byDate && <button type="button" role="tab" aria-selected={mode === 'date'} className={mode === 'date' ? 'active' : ''} onClick={() => changeMode('date')}>특정 날짜 조회</button>}
     </div>
     {(error || invalid) && <p className="form-message error" role="alert">{error || invalid}</p>}
     {mode === 'employee' ? <RemoteState resource={employees}>

@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router'
 import Icon from '../components/Icon'
-import { AUTH_LEVELS } from '../services/auth'
+import { AUTH_LEVELS, authLabel } from '../services/auth'
 import { todaySeoul } from '../services/domain'
 import { currentSection, visibleMenu } from '../services/navigation'
 import { getFirstAllowedPath } from '../services/permissions'
@@ -15,7 +15,7 @@ export default function MainLayout({ user, permissions, onLogout }) {
   const { pathname } = useLocation()
   const menu = visibleMenu(permissions)
   const section = currentSection(pathname)
-  const manager = user.authLevel === AUTH_LEVELS.MANAGER
+  const roleClass = user.authLevel === AUTH_LEVELS.MANAGER ? 'manager' : user.authLevel === AUTH_LEVELS.HR ? 'hr' : ''
 
   return (
     <div className="app-layout">
@@ -32,7 +32,7 @@ export default function MainLayout({ user, permissions, onLogout }) {
           <div className="topbar-title">{section ? <><span>{section.group}</span><strong>{section.label}</strong></> : <strong>프람트솔루션</strong>}</div>
           <div className="user-menu">
             <span className="today">기준일 {todaySeoul()}</span>
-            <span className={`role-badge ${manager ? 'manager' : ''}`}>{user.authLevel}</span>
+            <span className={`role-badge ${roleClass}`}>{authLabel(user.authLevel)}</span>
             <span className="user-avatar" aria-hidden="true">{user.name.charAt(0)}</span>
             <span className="user-name">{user.name}</span>
             <button className="logout-button" onClick={onLogout}><Icon name="logout" />로그아웃</button>

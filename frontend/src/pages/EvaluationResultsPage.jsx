@@ -8,6 +8,7 @@ import SearchSelect from '../components/SearchSelect'
 import { api, query } from '../services/api'
 import { EVALUATION_TYPES } from '../services/domain'
 import { evaluationResultError } from '../services/evaluations'
+import { hasPermission, PERMISSIONS } from '../services/permissions'
 import { downloadCsv, evaluationCsv } from '../services/reporting'
 
 // Only developers are ever assigned (DAR-008), so other job groups never have evaluations to show.
@@ -39,7 +40,7 @@ function ResultFilters({ filters, employees, projects, user, onSearch, onReset }
   </form>
 }
 
-export default function EvaluationResultsPage({ user }) {
+export default function EvaluationResultsPage({ user, permissions }) {
   const [params, setParams] = useSearchParams()
   const filters = { employeeId: params.get('employeeId') || '', projectId: params.get('projectId') || '', type: params.get('type') || '' }
   const invalid = evaluationResultError(filters)
@@ -70,7 +71,7 @@ export default function EvaluationResultsPage({ user }) {
       {employees.data && projects.data && <ResultFilters key={params.toString()} filters={filters} employees={employees.data.filter((employee) => employee.jobGroup === '개발')} projects={projects.data.projects} user={user}
         onSearch={search} onReset={() => { setError(''); setNotice(''); setParams({}) }} />}
     </RemoteState></RemoteState>
-    <p className="help-text">프로젝트에 투입되는 개발 직군 직원만 고를 수 있으며(퇴직자 포함), 직원을 고르면 그 직원이 참여한 프로젝트만 선택할 수 있습니다. 직원과 프로젝트를 모두 선택하면 두 조건에 해당하는 평가만 조회합니다. 본인이 받은 평가는 내역과 평균에서 제외됩니다. 잘못 등록된 평가는 내역의 삭제 버튼으로 지울 수 있습니다.</p>
+    <p className="help-text">프로젝트에 투입되는 개발 직군 직원만 고를 수 있으며(퇴직자 포함), 직원을 고르면 그 직원이 참여한 프로젝트만 선택할 수 있습니다. 직원과 프로젝트를 모두 선택하면 두 조건에 해당하는 평가만 조회합니다. 본인이 받은 평가는 내역과 평균에서 제외됩니다. {hasPermission(permissions, PERMISSIONS.EVALUATION_DELETE) ? '잘못 등록된 평가는 내역의 삭제 버튼으로 지울 수 있습니다.' : '잘못 등록된 평가의 삭제는 경영진에게 요청해 주세요.'}</p>
     {error && <p className="form-message error" role="alert">{error}</p>}{notice && <p className="form-message success" role="status">{notice}</p>}
     {invalid ? <p className="form-message" role="status">{invalid}</p> : <RemoteState resource={results}>{results.data && <>
       <div className="panel table-panel"><div className="panel-heading"><h2>유형별 평균</h2>
@@ -79,7 +80,7 @@ export default function EvaluationResultsPage({ user }) {
           {results.data.averages.map((average) => <tr key={average.evaluationType}><td>{EVALUATION_TYPES[average.evaluationType]}</td><td>{average.evaluationCount}</td><td>{Number(average.workScoreAverage).toFixed(2)} / 5</td><td>{Number(average.commScoreAverage).toFixed(2)} / 5</td></tr>)}
           {results.data.averages.length === 0 && <tr><td colSpan={4} className="empty-cell">집계할 평가가 없습니다.</td></tr>}
         </tbody></table></div></div>
-      <EvaluationTable evaluations={results.data.evaluations} onDelete={remove} busy={busy} />
+      <EvaluationTable evaluations={results.data.evaluations} onDelete={hasPermission(permissions, PERMISSIONS.EVALUATION_DELETE) ? remove : undefined} busy={busy} />
     </>}</RemoteState>}
   </section>
 }
