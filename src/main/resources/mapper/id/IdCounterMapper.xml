@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- A-공통4 채번 (AS-17). 같은 연도 행을 FOR UPDATE로 잠가 동시 등록 시 같은 번호가 나오지 않게 함 -->
+<!-- A-공통4 채번 (AS-16 직원, AS-17 프로젝트). 같은 연도 행을 FOR UPDATE로 잠가 동시 등록 시 같은 번호가 나오지 않게 함 -->
 <mapper namespace="com.prampt.common.id.IdCounterMapper">
 
   <select id="lockLastNo" resultType="int" flushCache="true" useCache="false">
@@ -11,9 +11,20 @@
        FOR UPDATE
   </select>
 
+  <!-- 그 연도 첫 채번. 직원은 시스템 도입 전부터 쓰던 사번이 있을 수 있어 그 연도 최대 순번부터 시작
+       (PK_Employee 인덱스 범위 검색: EmployeeID LIKE '2019%') -->
   <insert id="insert">
     INSERT INTO IdCounter (CounterType, CounterYear, LastNo)
-    VALUES (#{counterType}, #{counterYear}, 0)
+    <choose>
+      <when test='counterType == "직원"'>
+        SELECT #{counterType}, #{counterYear}, NVL(MAX(TO_NUMBER(SUBSTR(EmployeeID, 5, 4))), 0)
+          FROM Employee
+         WHERE EmployeeID LIKE TO_CHAR(#{counterYear}) || '%'
+      </when>
+      <otherwise>
+        VALUES (#{counterType}, #{counterYear}, 0)
+      </otherwise>
+    </choose>
   </insert>
 
   <update id="increase">

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluationCsv, historyDateError, incentiveCsv, incentivePresets, incentiveSummary, periodError, toCsv } from '../src/services/reporting.js'
+import { evaluationCsv, historyDateError, incentiveCsv, incentivePresets, incentiveSummary, periodError, projectCounts, reportAssignments, toCsv } from '../src/services/reporting.js'
 
 test('incentive range accepts all history and inclusive same-day range; rejects partial and reversed ranges', () => {
   assert.equal(periodError('', ''), '')
@@ -64,4 +64,14 @@ test('incentive summary weights averages by evaluation count and counts each pro
   const none = incentiveSummary({ assignments: [], evaluationAverages: [] })
   assert.equal(none.workAverage, null)
   assert.equal(none.evaluationCount, 0)
+})
+
+test('participation counts each project once and assignment rows keep the employee id', () => {
+  const report = { employees: [
+    { employeeId: 'a', assignments: [{ projectId: 'P1' }, { projectId: 'P1' }, { projectId: 'P2' }] },
+    { employeeId: 'b', assignments: [] },
+  ] }
+  assert.deepEqual(projectCounts(report), { a: 2, b: 0 })
+  assert.deepEqual(reportAssignments(report).map((row) => row.employeeId), ['a', 'a', 'a'])
+  assert.deepEqual(projectCounts(null), {})
 })

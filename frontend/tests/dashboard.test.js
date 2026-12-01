@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { activeDevelopers, addDays, endingSoon, headcount, idleDevelopers, periodProgress, projectStaffing, roleCounts, splitHistory, staffingLabel } from '../src/services/dashboard.js'
+import { activeDevelopers, addDays, endingSoon, releasingDevelopers, headcount, idleDevelopers, periodProgress, projectStaffing, roleCounts, splitHistory, staffingLabel } from '../src/services/dashboard.js'
 
 const row = (assignmentId, employeeId, employeeName, projectId, role, assignStartDate = '2026-01-01', assignEndDate = '2026-12-31') =>
   ({ assignmentId, employeeId, employeeName, projectId, projectName: projectId, role, assignStartDate, assignEndDate })
@@ -66,4 +66,35 @@ test('assignment picker shows projects assigned today, waiting, or not yet hired
   assert.equal(staffingLabel({ employeeId: 'B', hireDate: '2025-01-01' }, rows, 'P9', '2026-11-12'), '투입 중: P3')
   assert.equal(staffingLabel({ employeeId: 'C', hireDate: '2025-01-01' }, rows, 'P9', '2026-11-12'), '대기')
   assert.equal(staffingLabel({ employeeId: 'C', hireDate: '2026-12-01' }, rows, 'P9', '2026-11-12'), '입사 예정')
+})
+
+test('workforce summary counts every job group but only developers as busy or idle', async () => {
+  const { workforceSummary } = await import('../src/services/dashboard.js')
+  const employees = [
+    { employeeId: '1', jobGroup: '개발', employmentStatus: '재직', hireDate: '2020-01-01', techGrade: '중급', hasAccount: true },
+    { employeeId: '2', jobGroup: '개발', employmentStatus: '재직', hireDate: '2021-01-01', techGrade: null, hasAccount: true },
+    { employeeId: '3', jobGroup: '개발', employmentStatus: '재직', hireDate: '2026-12-14', techGrade: null, hasAccount: false },
+    { employeeId: '4', jobGroup: '마케팅', employmentStatus: '재직', hireDate: '2022-01-01', hasAccount: true },
+    { employeeId: '5', jobGroup: '마케팅', employmentStatus: '퇴직', hireDate: '2019-01-01', hasAccount: true },
+  ]
+  const [dev, marketing] = workforceSummary(employees, '2026-12-01', [{ employeeId: '1' }])
+  assert.deepEqual(dev, { jobGroup: '개발', active: 2, upcoming: 1, noAccount: 1, ungraded: 1, busy: 1, idle: 1 })
+  assert.deepEqual(marketing, { jobGroup: '마케팅', active: 1, upcoming: 0, noAccount: 0, ungraded: null, busy: null, idle: null })
+  assert.equal(workforceSummary(employees, '2026-12-01')[0].busy, null, 'no staffing data for HR')
+})
+
+test('releasing developers: ending within 30 days, and who has nothing lined up after the window', () => {
+  const today = '2026-12-01'
+  const rows = [
+    { assignmentId: 1, employeeId: 'a', employeeName: '가', assignEndDate: '2026-12-10' },
+    { assignmentId: 2, employeeId: 'b', employeeName: '나', assignEndDate: '2026-12-20' },
+    { assignmentId: 3, employeeId: 'b', employeeName: '나', assignEndDate: '2026-12-25' },
+    { assignmentId: 4, employeeId: 'c', employeeName: '다', assignEndDate: '2027-03-31' },
+  ]
+  // b moves on to another project that runs past the window
+  const upcoming = [...rows, { assignmentId: 5, employeeId: 'b', assignStartDate: '2026-12-28', assignEndDate: '2027-02-28' }]
+  const result = releasingDevelopers(rows, upcoming, today)
+  assert.deepEqual(result.people, ['a', 'b'], 'counted once per person')
+  assert.deepEqual(result.unplanned, ['a'])
+  assert.equal(result.ending.length, 3)
 })

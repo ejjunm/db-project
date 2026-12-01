@@ -26,9 +26,17 @@ public class AuthAccountController {
 
     public AuthAccountController(AuthService authService) { this.authService = authService; }
 
-    @Operation(summary = "A-01 회원가입",
-        description = "loginId는 이메일. 직원번호는 인사팀이 발급한 번호(입사연도 4자리 + 순번 4자리)를 입력. "
-            + "형식 오류 400, 이메일·직원번호·주민번호 중복 409.")
+    @Operation(summary = "A-01 회원가입 1단계 본인 확인",
+        description = "인사에게 받은 직원번호·초대 코드 + 이름. 없는 번호·불일치 400 SFR-001-03(구분하지 않음), "
+            + "초대 코드 만료 400 SFR-001-05, 퇴직자 403 SER-001, 이미 가입 409 SFR-001-04. 성공하면 입사일·직군을 돌려줌")
+    @PostMapping("/signup/verify")
+    public SignupVerifyResponse verify(@Valid @RequestBody SignupVerifyRequest request) {
+        return authService.verify(request);
+    }
+
+    @Operation(summary = "A-01 회원가입 2단계 계정 만들기",
+        description = "1단계 값 + 이메일·비밀번호. 본인 확인을 다시 하고 계정을 연결(초대 코드는 이때 폐기). 이메일 중복 409 DAR-001, "
+            + "그사이 같은 번호로 가입됨 409 SFR-001-04")
     @PostMapping("/signup")
     public ResponseEntity<SignupResponse> signup(@Valid @RequestBody SignupRequest request) {
         return ApiResponses.created(new SignupResponse(authService.signup(request)));

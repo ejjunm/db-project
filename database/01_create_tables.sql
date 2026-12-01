@@ -14,8 +14,8 @@ PROMPT [1/11] Creating Employee...
 
 CREATE TABLE Employee (
     EmployeeID         VARCHAR2(8 CHAR)     NOT NULL,
-    LoginID            VARCHAR2(100 CHAR)    NOT NULL,
-    Password           VARCHAR2(255 CHAR)   NOT NULL,
+    LoginID            VARCHAR2(100 CHAR),
+    Password           VARCHAR2(255 CHAR),
     EmployeeName       VARCHAR2(50 CHAR)    NOT NULL,
     RRN_Encrypted      VARCHAR2(255 CHAR)   NOT NULL,
     RRN_Hash           VARCHAR2(255 CHAR)   NOT NULL,
@@ -27,6 +27,9 @@ CREATE TABLE Employee (
     EmploymentStatus   VARCHAR2(10 CHAR)    DEFAULT '재직' NOT NULL,
     CreatedAt          DATE                 DEFAULT SYSDATE NOT NULL,
     UpdatedAt          DATE                 DEFAULT SYSDATE NOT NULL,
+    -- 회원가입용 1회용 초대 코드 (인사가 등록·재발급할 때 만듦). 원문은 저장하지 않고 SHA-256만, 가입하면 지움
+    InviteCodeHash     VARCHAR2(64 CHAR),
+    InviteExpiresAt    DATE,
 
     CONSTRAINT PK_Employee PRIMARY KEY (EmployeeID),
     CONSTRAINT UQ_Employee_LoginID UNIQUE (LoginID),
@@ -38,6 +41,16 @@ CREATE TABLE Employee (
     CONSTRAINT CK_Employee_LoginID
         CHECK (LoginID = LOWER(LoginID) AND INSTR(LoginID, '@') > 1),
 
+    -- 인사가 사번을 발급한 직후에는 계정이 없음 (둘 다 NULL). 회원가입하면 둘 다 채워짐
+    CONSTRAINT CK_Employee_Account
+        CHECK ((LoginID IS NULL AND Password IS NULL)
+            OR (LoginID IS NOT NULL AND Password IS NOT NULL)),
+
+    -- 초대 코드와 만료일은 함께 있고, 가입한 직원(계정 있음)에게는 남아 있지 않음
+    CONSTRAINT CK_Employee_Invite
+        CHECK ((InviteCodeHash IS NULL AND InviteExpiresAt IS NULL)
+            OR (InviteCodeHash IS NOT NULL AND InviteExpiresAt IS NOT NULL AND LoginID IS NULL)),
+
     CONSTRAINT CK_Employee_FinalEducation
         CHECK (FinalEducation IN ('고졸 이하', '전문학사', '학사', '석사', '박사')),
 
@@ -45,7 +58,11 @@ CREATE TABLE Employee (
         CHECK (JobGroup IN ('개발', '마케팅', '경영관리', '연구개발')),
 
     CONSTRAINT CK_Employee_AuthLevel
-        CHECK (AuthLevel IN ('일반직원', '경영진')),
+        CHECK (AuthLevel IN ('일반직원', '인사관리', '경영진')),
+
+    -- 인사 권한은 경영관리 직군에게만 부여
+    CONSTRAINT CK_Employee_HrRole
+        CHECK (AuthLevel <> '인사관리' OR JobGroup = '경영관리'),
 
     CONSTRAINT CK_Employee_TechGrade
         CHECK (TechGrade IS NULL OR TechGrade IN ('초급', '중급', '고급', '특급')),
@@ -60,13 +77,30 @@ CREATE TABLE Skill (
     SkillID       NUMBER(10) GENERATED ALWAYS AS IDENTITY,
     SkillName     VARCHAR2(50 CHAR) NOT NULL,
     Category      VARCHAR2(10 CHAR) NOT NULL,
+    Status        VARCHAR2(10 CHAR) DEFAULT '승인' NOT NULL,
+    RequestedBy   VARCHAR2(8 CHAR),
+    CreatedAt     DATE              DEFAULT SYSDATE NOT NULL,
 
     CONSTRAINT PK_Skill PRIMARY KEY (SkillID),
-    CONSTRAINT UQ_Skill_Name UNIQUE (SkillName),
+
+    -- 직원이 요청한 기술 (인사가 직접 등록한 기술은 NULL)
+    CONSTRAINT FK_Skill_RequestedBy
+        FOREIGN KEY (RequestedBy)
+        REFERENCES Employee (EmployeeID),
 
     CONSTRAINT CK_Skill_Category
-        CHECK (Category IN ('언어', '프레임워크', 'DBMS', '도구', '기타'))
+        CHECK (Category IN ('언어', '프레임워크', 'DBMS', '도구',
+                            '디자인·편집', '마케팅', '연구·분석', '경영지원', '기타')),
+
+    -- 검토중 = 요청한 직원 본인 프로필에만 보이고, 인사가 승인하면 공용 목록에 공개
+    CONSTRAINT CK_Skill_Status
+        CHECK (Status IN ('승인', '검토중'))
 );
+
+-- 기술명 중복은 대소문자·공백을 무시하고 막음 ('Spring Boot' = 'springboot').
+-- 같은 이름은 당연히 같은 정규화 값이므로 SkillName UNIQUE 제약을 따로 두지 않음
+CREATE UNIQUE INDEX UQ_Skill_NormName
+    ON Skill (UPPER(REPLACE(SkillName, ' ', '')));
 
 PROMPT [3/11] Creating IdCounter...
 
@@ -76,8 +110,11 @@ CREATE TABLE IdCounter (
     LastNo        NUMBER(4)         DEFAULT 0 NOT NULL,
 
     CONSTRAINT PK_IdCounter PRIMARY KEY (CounterType, CounterYear),
-    CONSTRAINT CK_IdCounter_Type CHECK (CounterType IN ('프로젝트')),
-    CONSTRAINT CK_IdCounter_LastNo CHECK (LastNo BETWEEN 0 AND 999)
+    CONSTRAINT CK_IdCounter_Type CHECK (CounterType IN ('프로젝트', '직원')),
+    -- 프로젝트번호 순번 3자리 (P2026001), 직원번호 순번 4자리 (20260001)
+    CONSTRAINT CK_IdCounter_LastNo
+        CHECK ((CounterType = '프로젝트' AND LastNo BETWEEN 0 AND 999)
+            OR (CounterType = '직원' AND LastNo BETWEEN 0 AND 9999))
 );
 
 PROMPT [4/11] Creating Customer...
@@ -298,6 +335,9 @@ CREATE INDEX IDX_Career_Employee
 
 CREATE INDEX IDX_EmpSkill_Skill
     ON EmployeeSkill (SkillID);
+
+CREATE INDEX IDX_Skill_RequestedBy
+    ON Skill (RequestedBy);
 
 CREATE INDEX IDX_Contact_Customer
     ON CustomerContact (CustomerID);

@@ -6,7 +6,7 @@ import PageHeader from '../components/PageHeader'
 import Icon from '../components/Icon'
 import { PersonalCareers, PersonalSkills } from '../components/PersonalCareerSkills'
 import { api } from '../services/api'
-import { sessionUser } from '../services/auth'
+import { authLabel, sessionUser } from '../services/auth'
 import { EDUCATIONS, EVALUATION_TYPES, passwordError, todaySeoul } from '../services/domain'
 import { canEvaluate, evaluationOpenDate } from '../services/evaluations'
 
@@ -46,11 +46,11 @@ function Profile({ user, onUserChange }) {
   function selectTab(key) { setError(''); setNotice(''); setParams(key === 'info' ? {} : { tab: key }, { replace: true }) }
   const p = profile.data
   return <section className="content-page medium-page">
-    <PageHeader eyebrow="MY PROFILE" title="내 정보·경력" description="가입할 때 입력한 정보와 입사 전 경력, 보유 기술을 관리합니다." />
+    <PageHeader eyebrow="MY PROFILE" title="내 정보·경력" description="인사 등록 정보를 확인하고, 입사 전 경력과 보유 기술을 관리합니다." />
     <RemoteState resource={profile}>{p && <section className="panel profile-card">
       <span className="profile-avatar" aria-hidden="true">{p.employeeName.charAt(0)}</span>
       <div className="profile-name"><h2>{p.employeeName}</h2><p>{p.employeeId} · {p.loginId}</p></div>
-      <dl className="profile-facts">{[['직군', p.jobGroup], ['기술등급', p.techGrade || '미정'], ['총 경력', p.totalCareer || '—'], ['권한', p.authLevel]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <dl className="profile-facts">{[['직군', p.jobGroup], ['기술등급', p.techGrade || '미정'], ['총 경력', p.totalCareer || '—'], ['권한', authLabel(p.authLevel)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     </section>}</RemoteState>
     <div className="tabs" role="tablist" aria-label="내 정보 메뉴">{TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => selectTab(key)}>{label}</button>)}</div>
     {error && <p className="form-message error" role="alert">{error}</p>}{notice && <p className="form-message success" role="status">{notice}</p>}
@@ -61,7 +61,7 @@ function Profile({ user, onUserChange }) {
       <form className="panel form-panel" onSubmit={save} key={`${p.employeeName}:${p.finalEducation}`}><h2>기본 정보 수정</h2><fieldset disabled={busy}>
         <label className="field">이름<input name="employeeName" defaultValue={p.employeeName || user.name} maxLength={50} required /></label>
         <label className="field">최종 학력<select name="finalEducation" defaultValue={p.finalEducation}>{EDUCATIONS.map((e) => <option key={e}>{e}</option>)}</select></label>
-        <p className="help-text">입사일·직군·기술등급과 주민등록번호 변경은 경영진에게 요청해 주세요.</p>
+        <p className="help-text">입사일·직군·기술등급과 주민등록번호 변경은 인사 담당자에게 요청해 주세요.</p>
         <div className="form-actions"><button className="button primary">저장</button></div>
       </fieldset></form>
     </div>}</RemoteState>}

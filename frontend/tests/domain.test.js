@@ -28,3 +28,9 @@ test('manager access derives from server authLevel, ignoring arbitrary client pe
   assert.equal(getUserPermissions({ authLevel: '일반직원', permissions: [PERMISSIONS.PROJECT_CREATE] }).includes(PERMISSIONS.PROJECT_CREATE), false)
   assert.ok(getUserPermissions({ authLevel: '경영진' }).includes(PERMISSIONS.PROJECT_CREATE))
 })
+test('HR adds people work to employee features but not projects, staffing by date or evaluation delete', () => {
+  const hr = getUserPermissions({ authLevel: '인사관리' })
+  for (const allowed of [PERMISSIONS.EVALUATION_CREATE, PERMISSIONS.EMPLOYEE_REGISTER, PERMISSIONS.PERMISSION_MANAGE, PERMISSIONS.SKILL_MANAGE, PERMISSIONS.EVALUATION_REPORT, PERMISSIONS.INCENTIVE_VIEW]) assert.ok(hr.includes(allowed), allowed)
+  for (const denied of [PERMISSIONS.PROJECT_VIEW, PERMISSIONS.CUSTOMER_MANAGE, PERMISSIONS.HISTORY_BY_DATE, PERMISSIONS.EVALUATION_DELETE]) assert.equal(hr.includes(denied), false, denied)
+  assert.deepEqual(getUserPermissions({ authLevel: '경영진' }), Object.values(PERMISSIONS))
+})

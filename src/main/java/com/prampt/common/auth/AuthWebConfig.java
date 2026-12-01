@@ -9,7 +9,7 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/** 인터셉터 등록 (A-공통1, 2). 순서: 세션 최신화 → 로그인 확인 → 경영진 확인. */
+/** 인터셉터 등록 (A-공통1, 2). 순서: 세션 최신화 → 로그인 확인 → 권한 확인. */
 @Configuration
 public class AuthWebConfig implements WebMvcConfigurer {
     static {
@@ -20,6 +20,7 @@ public class AuthWebConfig implements WebMvcConfigurer {
     /** 로그인 없이 쓰는 경로. 로그아웃(/api/auth/logout)은 로그인 필요 (분담표 A-04). */
     public static final String[] PUBLIC_PATHS = {
         "/api/auth/signup",
+        "/api/auth/signup/verify",
         "/api/auth/login",
         "/api/auth/login-id/check",
         "/api/common-check/**"          // C-공통 확인용 (api-check 프로필에서만 존재)
@@ -42,7 +43,7 @@ public class AuthWebConfig implements WebMvcConfigurer {
             .order(1)
             .addPathPatterns("/api/**")
             .excludePathPatterns(PUBLIC_PATHS);
-        registry.addInterceptor(new ManagerInterceptor())
+        registry.addInterceptor(new RoleInterceptor())
             .order(2)
             .addPathPatterns("/api/**");
     }

@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import org.springframework.http.HttpStatus;
 
 /**
- * A-15 인사정보 변경 (경영진 전용). 바꿀 것만 보냄 (null = 그대로).
+ * A-15 인사정보 변경 (인사관리·경영진). 바꿀 것만 보냄 (null = 그대로).
  * 투입 관련 검사(DAR-005, DAR-008)는 B의 메서드를 받아 서비스에서 합니다.
  * 직원번호는 입사연도가 바뀌어도 그대로입니다.
  */

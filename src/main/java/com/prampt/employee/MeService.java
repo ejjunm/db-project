@@ -56,22 +56,25 @@ public class MeService {
         mapper.updatePassword(employeeId, passwordEncoder.encode(req.newPassword()));
     }
 
-    /** A-11. 이미 가진 기술 409, 없는 기술은 FK 위반으로 404 (공통 예외 처리) */
+    /** A-11. 이미 가진 기술 409. 없는 기술이나 다른 직원이 요청해 검토중인 기술은 404 */
     @Transactional
     public void addSkill(String employeeId, long skillId) {
         try {
-            mapper.insertSkill(employeeId, skillId);
+            if (mapper.insertSkill(employeeId, skillId) == 0) {
+                throw new BusinessException(ErrorCode.NOT_FOUND.name(), HttpStatus.NOT_FOUND, "기술 목록에 없는 기술입니다.");
+            }
         } catch (DuplicateKeyException e) {
             throw new BusinessException("SFR-002-03", HttpStatus.CONFLICT, "이미 등록한 기술입니다.");
         }
     }
 
-    /** A-12. 가지고 있지 않은 기술이면 404 */
+    /** A-12. 가지고 있지 않은 기술이면 404. 본인이 요청한 검토중 기술을 빼서 보유자가 없어지면 요청도 철회 */
     @Transactional
     public void removeSkill(String employeeId, long skillId) {
         if (mapper.deleteSkill(employeeId, skillId) == 0) {
             throw new BusinessException(ErrorCode.NOT_FOUND.name(), HttpStatus.NOT_FOUND, "보유한 기술이 아닙니다.");
         }
+        mapper.deleteWithdrawnRequest(employeeId, skillId);
     }
 
     static BusinessException notFound() {

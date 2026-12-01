@@ -1,7 +1,9 @@
 package com.prampt.project;
 
 import com.prampt.common.ApiResponses;
+import com.prampt.common.auth.AllowRoles;
 import com.prampt.common.auth.ManagerOnly;
+import com.prampt.common.code.CodeValues;
 import com.prampt.project.dto.*;
 import jakarta.validation.Valid;
 import java.util.Map;
@@ -9,7 +11,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-/** B-01 ~ B-08. 모두 경영진 전용입니다 (SER-005). */
+/** B-01 ~ B-08. 경영진 전용 (SER-005). 목록 조회만 인사관리도 가능 */
 @Profile("oracle")
 @ManagerOnly
 @RestController
@@ -23,7 +25,8 @@ public class ProjectController {
         this.suspensionService = suspensionService;
     }
 
-    /** B-01 프로젝트 목록. status: PLANNED / IN_PROGRESS / COMPLETED / SUSPENDED */
+    /** B-01 프로젝트 목록. status: PLANNED / IN_PROGRESS / COMPLETED / SUSPENDED. 인사도 평가 결과 조회 조건으로 읽음 */
+    @AllowRoles({CodeValues.MANAGER, CodeValues.HR})
     @GetMapping
     public ResponseEntity<ProjectListResponse> search(ProjectSearchCondition condition) {
         return ApiResponses.ok(projectService.search(condition));

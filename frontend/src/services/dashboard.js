@@ -1,4 +1,4 @@
-import { ROLES } from './domain.js'
+import { JOB_GROUPS, ROLES } from './domain.js'
 
 const DAY = 86400000
 const toTime = (date) => Date.parse(`${date}T00:00:00Z`)
@@ -73,6 +73,17 @@ export function endingSoon(rows, today, days = 30) {
     .sort((a, b) => a.assignEndDate.localeCompare(b.assignEndDate) || a.employeeName.localeCompare(b.employeeName, 'ko'))
 }
 
+// Developers whose assignment ends within `days`, and which of them have nothing lined up after that window
+// (no assignment running past it) — the people an executive needs to place next. `upcoming` is every
+// assignment overlapping today..today+days (from the incentive report), so concurrent and follow-up work counts.
+export function releasingDevelopers(rows, upcoming, today, days = 30) {
+  const limit = addDays(today, days)
+  const ending = endingSoon(rows, today, days)
+  const continuing = new Set(upcoming.filter((row) => row.assignEndDate > limit).map((row) => row.employeeId))
+  const people = [...new Set(ending.map((row) => row.employeeId))]
+  return { ending, people, unplanned: people.filter((id) => !continuing.has(id)), continuing }
+}
+
 // Splits an employee's own history into current, upcoming and finished assignments.
 export function splitHistory(rows, today) {
   const byStart = (a, b) => b.assignStartDate.localeCompare(a.assignStartDate)
@@ -81,4 +92,25 @@ export function splitHistory(rows, today) {
     upcoming: rows.filter((row) => row.assignStartDate > today).sort((a, b) => a.assignStartDate.localeCompare(b.assignStartDate)),
     past: rows.filter((row) => row.assignEndDate < today).sort(byStart),
   }
+}
+
+// Whole-company staffing by job group. Only developers can be assigned (DAR-008), so the
+// busy/idle columns exist for 개발 only; other groups show headcount instead of being counted as "idle".
+// `rows` (today's assignments) may be omitted when the viewer cannot see staffing (HR).
+export function workforceSummary(employees, today, rows = null) {
+  const busy = new Set((rows || []).map((row) => row.employeeId))
+  return JOB_GROUPS.map((jobGroup) => {
+    const members = employees.filter((employee) => employee.jobGroup === jobGroup && employee.employmentStatus === '재직')
+    const working = members.filter((employee) => !employee.hireDate || employee.hireDate <= today)
+    const assignable = jobGroup === '개발' && rows
+    return {
+      jobGroup,
+      active: working.length,
+      upcoming: members.length - working.length,
+      noAccount: members.filter((employee) => employee.hasAccount === false).length,
+      ungraded: jobGroup === '개발' ? working.filter((employee) => !employee.techGrade).length : null,
+      busy: assignable ? working.filter((employee) => busy.has(employee.employeeId)).length : null,
+      idle: assignable ? working.filter((employee) => !busy.has(employee.employeeId)).length : null,
+    }
+  })
 }

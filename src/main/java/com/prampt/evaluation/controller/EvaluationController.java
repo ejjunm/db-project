@@ -3,6 +3,7 @@ package com.prampt.evaluation.controller;
 import com.prampt.common.ApiResponses;
 import com.prampt.common.access.CAccess;
 import com.prampt.common.access.CSessionAccess;
+import com.prampt.common.code.CodeValues;
 import com.prampt.evaluation.dto.EvaluationDtos.*;
 import com.prampt.evaluation.service.EvaluationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,8 +28,8 @@ public class EvaluationController {
         return service.writtenBy(CSessionAccess.employeeId(request));
     }
 
-    @CAccess @GetMapping("/api/evaluations")
-    @Operation(summary = "C-14 평가 결과", description = "경영진만 조회. employeeId 또는 projectId가 필요하며 둘 다 지정하면 교집합입니다. 본인이 받은 평가는 평균에서도 제외합니다.")
+    @CAccess(roles = {CodeValues.MANAGER, CodeValues.HR}) @GetMapping("/api/evaluations")
+    @Operation(summary = "C-14 평가 결과", description = "경영진·인사관리 조회 (인사고과 근거 자료). employeeId 또는 projectId가 필요하며 둘 다 지정하면 교집합입니다. 본인이 받은 평가는 평균에서도 제외합니다.")
     public Results results(@RequestParam(required = false) @Pattern(regexp = "[0-9]{8}") String employeeId,
             @RequestParam(required = false) @Pattern(regexp = "P[0-9]{7}") String projectId,
             @RequestParam(required = false) @Pattern(regexp = "고객|PM|동료") String type,

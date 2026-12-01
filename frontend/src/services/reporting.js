@@ -90,3 +90,12 @@ export function downloadCsv(filename, csv) {
   link.click()
   URL.revokeObjectURL(url)
 }
+
+// Projects each employee has taken part in, from a whole-period incentive report ({ employees: [{ employeeId, assignments }] }).
+// Used to order and label employee pickers by participation.
+export function projectCounts(report) {
+  return Object.fromEntries((report?.employees || []).map((employee) => [employee.employeeId, new Set(employee.assignments.map((row) => row.projectId)).size]))
+}
+
+// Flattens an incentive report into assignment rows that carry the employee id.
+export const reportAssignments = (report) => (report?.employees || []).flatMap((employee) => employee.assignments.map((row) => ({ ...row, employeeId: employee.employeeId })))

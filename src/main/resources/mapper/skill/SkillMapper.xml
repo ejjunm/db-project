@@ -3,7 +3,82 @@
 <mapper namespace="com.prampt.skill.mapper.SkillMapper">
   <select id="findAll" resultType="com.prampt.skill.dto.SkillDto">
     SELECT SkillID AS skillId, SkillName AS skillName, Category AS category FROM Skill
-    <where><if test="category != null">Category = #{category}</if></where>
+    WHERE Status = '승인'
+    <if test="category != null">AND Category = #{category}</if>
     ORDER BY SkillName, SkillID
   </select>
+
+  <!-- 함수 기반 인덱스 UQ_Skill_NormName과 같은 식이라 인덱스로 찾음 -->
+  <select id="findByNormName" resultType="com.prampt.skill.dto.SkillDtos$SkillRow">
+    SELECT SkillID AS skillId, SkillName AS skillName, Category AS category, Status AS status,
+           RequestedBy AS requestedBy
+    FROM Skill
+    WHERE UPPER(REPLACE(SkillName, ' ', '')) = UPPER(REPLACE(#{skillName}, ' ', ''))
+  </select>
+
+  <select id="lock" resultType="com.prampt.skill.dto.SkillDtos$SkillRow" flushCache="true" useCache="false">
+    SELECT SkillID AS skillId, SkillName AS skillName, Category AS category, Status AS status,
+           RequestedBy AS requestedBy
+    FROM Skill WHERE SkillID = #{skillId}
+    FOR UPDATE
+  </select>
+
+  <!-- IDX_Skill_RequestedBy -->
+  <select id="countPendingRequestedBy" resultType="int">
+    SELECT COUNT(*) FROM Skill WHERE RequestedBy = #{employeeId} AND Status = '검토중'
+  </select>
+
+  <!-- IDX_EmpSkill_Skill -->
+  <select id="countHolders" resultType="int">
+    SELECT COUNT(*) FROM EmployeeSkill WHERE SkillID = #{skillId}
+  </select>
+
+  <!-- 인사 검토 목록: 요청자와 지금까지 이 기술을 함께 등록한 직원 수 -->
+  <select id="findPending" resultType="com.prampt.skill.dto.SkillDtos$PendingSkill">
+    SELECT s.SkillID AS skillId, s.SkillName AS skillName, s.Category AS category,
+           s.RequestedBy AS requestedBy, e.EmployeeName AS requestedByName, e.JobGroup AS requestedByJobGroup,
+           s.CreatedAt AS createdAt,
+           (SELECT COUNT(*) FROM EmployeeSkill es WHERE es.SkillID = s.SkillID) AS holderCount
+    FROM Skill s
+    LEFT JOIN Employee e ON e.EmployeeID = s.RequestedBy
+    WHERE s.Status = '검토중'
+    ORDER BY s.CreatedAt, s.SkillID
+  </select>
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="skillId" keyColumn="SKILLID">
+    INSERT INTO Skill (SkillName, Category, Status, RequestedBy)
+    VALUES (#{skillName}, #{category}, #{status}, #{requestedBy,jdbcType=VARCHAR})
+  </insert>
+
+  <update id="update">
+    UPDATE Skill
+    <set>
+      <if test="skillName != null">SkillName = #{skillName},</if>
+      <if test="category != null">Category = #{category},</if>
+      <if test="status != null">Status = #{status},</if>
+    </set>
+    WHERE SkillID = #{skillId}
+  </update>
+
+  <delete id="delete">
+    DELETE FROM Skill WHERE SkillID = #{skillId}
+  </delete>
+
+  <insert id="linkEmployee">
+    INSERT INTO EmployeeSkill (EmployeeID, SkillID) VALUES (#{employeeId}, #{skillId})
+  </insert>
+
+  <!-- 병합 1단계. 두 기술을 모두 가진 직원은 PK_EmployeeSkill 충돌이 나므로 NOT EXISTS로 건너뜀 -->
+  <insert id="copyHolders">
+    INSERT INTO EmployeeSkill (EmployeeID, SkillID)
+    SELECT es.EmployeeID, #{targetId}
+    FROM EmployeeSkill es
+    WHERE es.SkillID = #{sourceId}
+      AND NOT EXISTS (SELECT 1 FROM EmployeeSkill t
+                      WHERE t.EmployeeID = es.EmployeeID AND t.SkillID = #{targetId})
+  </insert>
+
+  <delete id="deleteHolders">
+    DELETE FROM EmployeeSkill WHERE SkillID = #{skillId}
+  </delete>
 </mapper>

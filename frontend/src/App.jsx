@@ -6,6 +6,8 @@ import AuthPage from './pages/AuthPage'
 import DashboardPage from './pages/DashboardPage'
 import MyWorkspacePage from './pages/MyWorkspacePage'
 import PermissionManagementPage from './pages/PermissionManagementPage'
+import EmployeeRegisterPage from './pages/EmployeeRegisterPage'
+import SkillManagementPage from './pages/SkillManagementPage'
 import ProjectAssignmentsPage from './pages/ProjectAssignmentsPage'
 import ProjectCreatePage from './pages/ProjectCreatePage'
 import ProjectDetailPage from './pages/ProjectDetailPage'
@@ -16,7 +18,7 @@ import EvaluationResultsPage from './pages/EvaluationResultsPage'
 import HistoryManagementPage from './pages/HistoryManagementPage'
 import IncentivePage from './pages/IncentivePage'
 import { getSession, logout } from './services/auth'
-import { getUserPermissions } from './services/permissions'
+import { getUserPermissions, hasPermission, PERMISSIONS } from './services/permissions'
 
 export default function App() {
   const [user, setUser] = useState(null)
@@ -55,7 +57,9 @@ export default function App() {
   if (loading) return <div className="loading-state" role="status">로그인 상태 확인 중…</div>
   if (error) return <div className="panel startup-error" role="alert"><p>{error}</p><button className="button primary" onClick={restore}>다시 연결</button></div>
   const permissions = user ? getUserPermissions(user) : []
-  const manager = (page) => user?.authLevel === '경영진' ? page : <Navigate to="/forbidden" replace />
+  // Each screen is opened by the permission its menu item needs; the server checks the same rule again.
+  const allow = (permission, page) => hasPermission(permissions, permission) ? page : <Navigate to="/forbidden" replace />
+  const P = PERMISSIONS
   return <BrowserRouter><Routes>
     {['login', 'register', 'forgot-password'].map((mode) => <Route key={mode} path={mode} element={user ? <Navigate to="/" replace /> : <AuthPage key={mode} mode={mode} onLogin={setUser} />} />)}
     <Route element={user ? <MainLayout user={user} permissions={permissions} onLogout={handleLogout} /> : <Navigate to="/login" replace />}>
@@ -65,17 +69,19 @@ export default function App() {
       <Route path="me/history" element={<MyWorkspacePage key="history" mode="history" />} />
       <Route path="evaluations/me" element={<MyWorkspacePage key="evaluations" mode="evaluations" />} />
       <Route path="evaluations/new" element={<EvaluationCreatePage user={user} />} />
-      <Route path="evaluations/results" element={manager(<EvaluationResultsPage user={user} />)} />
+      <Route path="evaluations/results" element={allow(P.EVALUATION_REPORT, <EvaluationResultsPage user={user} permissions={permissions} />)} />
       <Route path="forbidden" element={<AccessDeniedPage user={user} />} />
-      <Route path="admin/permissions" element={manager(<PermissionManagementPage user={user} />)} />
-      <Route path="admin/history" element={manager(<HistoryManagementPage />)} />
-      <Route path="admin/incentive" element={manager(<IncentivePage user={user} />)} />
-      <Route path="customers" element={manager(<CustomersPage />)} />
-      <Route path="projects" element={manager(<ProjectsPage />)} />
-      <Route path="projects/new" element={manager(<ProjectCreatePage />)} />
-      <Route path="projects/:projectId" element={manager(<ProjectDetailPage />)} />
-      <Route path="projects/:projectId/assignments" element={manager(<ProjectAssignmentsPage />)} />
-      <Route path="assignments" element={manager(<Navigate to="/projects" replace />)} />
+      <Route path="admin/employees/new" element={allow(P.EMPLOYEE_REGISTER, <EmployeeRegisterPage />)} />
+      <Route path="admin/permissions" element={allow(P.PERMISSION_MANAGE, <PermissionManagementPage user={user} permissions={permissions} />)} />
+      <Route path="admin/skills" element={allow(P.SKILL_MANAGE, <SkillManagementPage />)} />
+      <Route path="admin/history" element={allow(P.HISTORY_MANAGE, <HistoryManagementPage permissions={permissions} />)} />
+      <Route path="admin/incentive" element={allow(P.INCENTIVE_VIEW, <IncentivePage user={user} />)} />
+      <Route path="customers" element={allow(P.CUSTOMER_MANAGE, <CustomersPage />)} />
+      <Route path="projects" element={allow(P.PROJECT_VIEW, <ProjectsPage />)} />
+      <Route path="projects/new" element={allow(P.PROJECT_CREATE, <ProjectCreatePage />)} />
+      <Route path="projects/:projectId" element={allow(P.PROJECT_VIEW, <ProjectDetailPage />)} />
+      <Route path="projects/:projectId/assignments" element={allow(P.ASSIGNMENT_MANAGE, <ProjectAssignmentsPage />)} />
+      <Route path="assignments" element={allow(P.PROJECT_VIEW, <Navigate to="/projects" replace />)} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
   </Routes></BrowserRouter>

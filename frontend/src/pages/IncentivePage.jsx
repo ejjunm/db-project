@@ -6,6 +6,7 @@ import PageHeader from '../components/PageHeader'
 import SearchSelect from '../components/SearchSelect'
 import { query } from '../services/api'
 import { EVALUATION_TYPES, todaySeoul } from '../services/domain'
+import { getUserPermissions, hasPermission, PERMISSIONS } from '../services/permissions'
 import { downloadCsv, incentiveCsv, incentivePresets, incentiveSummary, periodError } from '../services/reporting'
 
 const SORTS = {
@@ -19,12 +20,14 @@ const score = (value) => value === null ? '—' : value.toFixed(2)
 
 function EmployeeDetail({ employee, user }) {
   const names = Object.fromEntries(employee.assignments.map((assignment) => [assignment.projectId, assignment.projectName]))
+  // HR reads this report for pay decisions but cannot open project screens (executives only).
+  const linkProjects = hasPermission(getUserPermissions(user), PERMISSIONS.PROJECT_VIEW)
   return <div className="incentive-detail">
     <div className="incentive-detail-head"><p>{employee.employmentStatus} · 총 경력 {employee.totalCareerText ?? '산정 불가 (퇴직일 정보 없음)'}</p>
       <Link className="button ghost compact" to={`/admin/history?employeeId=${employee.employeeId}`}>전체 투입 이력</Link></div>
     <h3 className="table-caption">기간에 걸친 투입</h3>
     <div className="table-scroll"><table><thead><tr><th>프로젝트</th><th>직무</th><th>투입 기간</th></tr></thead><tbody>
-      {employee.assignments.map((assignment) => <tr key={assignment.assignmentId}><td><Link to={`/projects/${assignment.projectId}`}>{assignment.projectName}</Link><br />{assignment.projectId}</td><td>{assignment.role}</td><td>{assignment.assignStartDate} ~ {assignment.assignEndDate}</td></tr>)}
+      {employee.assignments.map((assignment) => <tr key={assignment.assignmentId}><td>{linkProjects ? <Link to={`/projects/${assignment.projectId}`}>{assignment.projectName}</Link> : <strong>{assignment.projectName}</strong>}<br />{assignment.projectId}</td><td>{assignment.role}</td><td>{assignment.assignStartDate} ~ {assignment.assignEndDate}</td></tr>)}
     </tbody></table></div>
     <h3 className="table-caption">프로젝트별 평가 평균</h3>
     <div className="table-scroll"><table><thead><tr><th>프로젝트</th><th>유형</th><th>평가 수</th><th>업무 평균</th><th>소통 평균</th></tr></thead><tbody>

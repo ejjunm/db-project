@@ -18,16 +18,27 @@ public final class CSessionAccess {
         if (user.employeeId() == null || !user.employeeId().matches("[0-9]{8}")) {
             throw new BusinessException(ErrorCode.AUTH_REQUIRED);
         }
-        if (!CodeValues.EMPLOYEE.equals(user.authLevel()) && !CodeValues.MANAGER.equals(user.authLevel())) {
+        if (user.authLevel() == null || !user.authLevel().matches(CodeValues.AUTH_LEVEL)) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         return user.employeeId();
     }
 
     public static void require(HttpServletRequest request, boolean managerOnly) {
+        if (managerOnly) require(request, CodeValues.MANAGER);
+        else require(request, new String[0]);
+    }
+
+    /** roles가 비어 있으면 로그인만 확인 */
+    public static void require(HttpServletRequest request, String... roles) {
         employeeId(request);
-        if (managerOnly && !LoginSession.current(request).orElseThrow().isManager()) {
+        if (roles.length > 0 && !LoginSession.current(request).orElseThrow().hasAnyRole(roles)) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
+    }
+
+    public static void require(HttpServletRequest request, CAccess access) {
+        if (access.roles().length > 0) require(request, access.roles());
+        else require(request, access.managerOnly());
     }
 }

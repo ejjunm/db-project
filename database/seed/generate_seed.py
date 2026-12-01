@@ -21,6 +21,7 @@
   같은 난수 시드를 쓰므로 명단·투입·평가는 매번 같게 나오고, bcrypt 해시만 실행할 때마다 달라진다.
 """
 import csv
+import hashlib
 import random
 import sys
 from collections import defaultdict
@@ -37,6 +38,8 @@ DEMO_DAY = date(2026, 12, 10)    # 최종 시연일
 FREEZE = (date(2026, 11, 24), date(2026, 12, 10))  # 이 사이에는 시작·종료일을 두지 않는다
 EARLY_START = date(2026, 11, 23)  # 시연 기간에 시작할 투입은 가능하면 기준일 전 월요일로 당긴다
 PLAN_HORIZON = date(2027, 1, 31)  # 수행 중 프로젝트는 이 날까지 시작하는 투입만 미리 등록돼 있다고 본다
+INVITE_CODE = "PRMT-7K2Q"         # 미가입 신입의 회원가입 초대 코드 (시연용으로 공개, 실제로는 개인 연락처로 전달)
+INVITE_EXPIRES = date(2026, 12, 31)
 
 rng = random.Random(20261210)
 
@@ -103,7 +106,8 @@ def d(s):
 # 1. 직원 명단 (재직 100 + 퇴직 8)
 #   (이름, 성별, 출생연도, 최종학력, 입사일, 직군, 기술등급, 트랙, 입사 전 경력(년), 비고)
 #   트랙: PM(사업 수행 리더) BE 백엔드 FE 프론트 MO 모바일 DA 데이터 QA 테스트
-#   비고: exec=경영진 권한, pm=PM 가능, retire=YYYY-MM-DD(퇴직, 마지막 근무일), noskill=기술 미등록
+#   비고: exec=경영진 권한, 인사=인사관리 권한, pm=PM 가능, retire=YYYY-MM-DD(퇴직, 마지막 근무일),
+#         noskill=기술 미등록, noaccount=사번만 발급되고 아직 회원가입 전
 # ------------------------------------------------------------------
 ROSTER = [
     # 경영관리 13
@@ -212,7 +216,7 @@ ROSTER = [
     ("김서진", "M", 2001, "학사", "2026-07-01", "개발", "초급", "BE", 0, ""),
     ("이예준", "M", 1999, "학사", "2025-09-01", "개발", "초급", "MO", 1, ""),
     ("박지안", "F", 2002, "학사", "2026-11-02", "개발", None, "BE", 0, "new"),
-    ("정성우", "M", 2001, "학사", "2026-11-02", "개발", None, "FE", 0, "new noskill"),
+    ("정성우", "M", 2001, "학사", "2026-11-02", "개발", None, "FE", 0, "new noskill noaccount"),
     # 퇴직 8 (이력 보존, 로그인 불가)
     ("강현우", "M", 1990, "학사", "2017-03-02", "개발", "중급", "BE", 0, "retire=2026-06-30"),
     ("문현서", "F", 1994, "학사", "2020-01-02", "개발", "중급", "FE", 0, "retire=2025-08-29"),
@@ -289,12 +293,13 @@ def build_employees():
         e.pm_capable = "pm" in tags or (track == "PM" and not e.exec)
         e.new = "new" in tags
         e.noskill = "noskill" in tags
+        e.noaccount = "noaccount" in tags
         e.retire = None
         for t in tags:
             if t.startswith("retire="):
                 e.retire = d(t.split("=", 1)[1])
         e.status = "퇴직" if e.retire else "재직"
-        e.auth = "경영진" if e.exec else "일반직원"
+        e.auth = "경영진" if e.exec else "인사관리" if "인사" in tags else "일반직원"
         e.email = email_of(name, used)
         e.password = "Manager123!" if e.exec else "Employee123!"
         # 가상 주민등록번호: 생년월일 + 성별(1900년대 1·2 / 2000년대 3·4) + 임의 6자리
@@ -354,6 +359,44 @@ SKILLS = [
     ("Git", "도구"), ("Jenkins", "도구"), ("Docker", "도구"), ("Kubernetes", "도구"), ("Jira", "도구"),
     ("Linux", "도구"), ("JEUS", "도구"), ("Nexacro", "도구"), ("Selenium", "도구"), ("JMeter", "도구"),
     ("요구사항 분석", "기타"), ("데이터 모델링", "기타"), ("UI/UX 설계", "기타"), ("시큐어코딩", "기타"),
+    # 비개발 직군 (마케팅·연구개발·경영관리)
+    ("Photoshop", "디자인·편집"), ("Illustrator", "디자인·편집"), ("Premiere Pro", "디자인·편집"),
+    ("After Effects", "디자인·편집"), ("Figma", "디자인·편집"), ("Canva", "디자인·편집"), ("InDesign", "디자인·편집"),
+    ("Google Analytics 4", "마케팅"), ("Google Ads", "마케팅"), ("Meta 광고", "마케팅"), ("네이버 검색광고", "마케팅"),
+    ("SEO", "마케팅"), ("HubSpot", "마케팅"), ("콘텐츠 기획", "마케팅"), ("제안서 작성", "마케팅"),
+    ("공공 입찰 대응", "마케팅"), ("고객 관계 관리(CRM)", "마케팅"),
+    ("R", "연구·분석"), ("MATLAB", "연구·분석"), ("SPSS", "연구·분석"), ("TensorFlow", "연구·분석"),
+    ("통계 분석", "연구·분석"), ("LaTeX", "연구·분석"), ("특허 명세서 작성", "연구·분석"), ("정부 R&D 과제 관리", "연구·분석"),
+    ("Excel 고급", "경영지원"), ("더존 iCUBE", "경영지원"), ("SAP", "경영지원"), ("Power BI", "경영지원"),
+    ("Tableau", "경영지원"), ("회계 실무", "경영지원"), ("급여·4대보험", "경영지원"), ("노무 관리", "경영지원"),
+    ("세무 신고", "경영지원"), ("계약 관리", "경영지원"), ("구매 관리", "경영지원"),
+    ("문서 작성·보고", "기타"), ("발표", "기타"),
+]
+
+# 비개발 직원의 업무별 기술 (비고의 업무명 기준). 개발 시드의 난수 순서를 바꾸지 않도록 따로 뽑는다.
+OFFICE_SKILLS = {
+    "대표이사": (["Excel 고급", "발표"], ["문서 작성·보고", "Power BI"]),
+    "경영지원실장": (["Excel 고급", "더존 iCUBE", "회계 실무"], ["노무 관리", "Power BI", "문서 작성·보고"]),
+    "사업관리팀장": (["Excel 고급", "계약 관리", "Jira"], ["Power BI", "문서 작성·보고", "발표"]),
+    "재무회계": (["Excel 고급", "더존 iCUBE", "회계 실무"], ["세무 신고", "SAP", "Power BI"]),
+    "인사": (["Excel 고급", "급여·4대보험", "노무 관리"], ["더존 iCUBE", "문서 작성·보고"]),
+    "총무": (["Excel 고급", "구매 관리"], ["문서 작성·보고", "더존 iCUBE", "Canva"]),
+    "사업관리": (["Excel 고급", "계약 관리"], ["Jira", "Power BI", "Tableau", "문서 작성·보고"]),
+    "구매·계약": (["Excel 고급", "구매 관리", "계약 관리"], ["SAP", "더존 iCUBE"]),
+    "영업": (["고객 관계 관리(CRM)", "공공 입찰 대응", "발표"], ["HubSpot", "Excel 고급", "제안서 작성"]),
+    "제안": (["제안서 작성", "공공 입찰 대응", "문서 작성·보고"], ["Photoshop", "Illustrator", "InDesign", "발표"]),
+    "마케팅": (["콘텐츠 기획", "Google Analytics 4", "Photoshop"],
+             ["Illustrator", "Premiere Pro", "After Effects", "Figma", "Canva", "Google Ads", "Meta 광고",
+              "네이버 검색광고", "SEO"]),
+    "연구": ([], ["R", "MATLAB", "SPSS", "TensorFlow", "통계 분석", "LaTeX", "특허 명세서 작성", "정부 R&D 과제 관리"]),
+}
+
+# 직원이 직접 요청해 인사 검토를 기다리는 기술 (Status = 검토중). (요청자, 기술명, 분류)
+#   자바스크립트는 이미 있는 JavaScript와 같은 기술이라 인사가 병합하는 시연용 (박지안은 JavaScript 미보유)
+SKILL_REQUESTS = [
+    ("김나래", "CapCut", "디자인·편집"),
+    ("노은서", "Jupyter Notebook", "연구·분석"),
+    ("박지안", "자바스크립트", "언어"),
 ]
 
 TRACK_SKILLS = {
@@ -395,6 +438,22 @@ def build_skills(emps):
         if e.grade in ("고급", "특급") and e.track != "PM":
             chosen.append(rng.choice(["요구사항 분석", "데이터 모델링", "시큐어코딩", "Jira"]))
         pairs += [(e, s) for s in dict.fromkeys(chosen)]
+    return pairs + build_office_skills(emps)
+
+
+def build_office_skills(emps):
+    """마케팅·경영관리·연구개발 직원의 업무 기술. 전역 난수를 쓰지 않아 기존 시드가 그대로 유지된다."""
+    r = random.Random(20261201)
+    pairs = []
+    for e in emps:
+        if e.noskill or e.group == "개발":
+            continue
+        tags = [t for t in e.note.split() if not t.startswith("retire=")]
+        default = {"마케팅": "마케팅", "경영관리": "총무", "연구개발": "연구"}[e.group]  # 업무명이 없는 퇴직자
+        job = "연구" if e.group == "연구개발" else (e.title or (tags[0] if tags else default))
+        core, extra = OFFICE_SKILLS[job]
+        n = 2 if e.group == "연구개발" else 1 + (e.hire.year < 2020)
+        pairs += [(e, s) for s in core + r.sample(extra, min(n, len(extra)))]
     return pairs
 
 
@@ -1277,7 +1336,7 @@ def write_sql(emps, skills, careers, projs, assigns, evals, crypto):
 --
 -- Password / RRN_Encrypted / RRN_Hash는 SeedCryptoTool로 생성했습니다 (가상 주민번호).
 -- 실행 시 백엔드와 같은 암호화 키를 사용해야 합니다.
--- 초기 비밀번호: 경영진 Manager123! / 그 외 Employee123!
+-- 초기 비밀번호: 경영진 Manager123! / 그 외(인사관리 포함) Employee123!
 -- ============================================================
 
 -- 예상하지 못한 SQL 오류가 발생하면 실행을 중단합니다.
@@ -1288,11 +1347,19 @@ SET SQLBLANKLINES ON
 SET FEEDBACK OFF
 
 -- ============================================================
--- 1. IdCounter — 연도별 마지막 프로젝트 번호
+-- 1. IdCounter — 연도별 마지막 프로젝트 번호·직원 번호
 -- ============================================================
 """)
     for y in sorted(years):
         w(f"INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('프로젝트', {y}, {years[y]});")
+    w("""
+-- 직원번호 연도별 마지막 순번 (입사연도 기준). 인사가 직원을 등록하면 이 다음 번호를 발급
+-- 이관 전 퇴사자 몫으로 비어 있는 번호는 다시 쓰지 않음""")
+    emp_years = defaultdict(int)
+    for e in emps:
+        emp_years[int(e.id[:4])] = max(emp_years[int(e.id[:4])], int(e.id[4:]))
+    for y in sorted(emp_years):
+        w(f"INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', {y}, {emp_years[y]});")
 
     w(f"""
 -- ============================================================
@@ -1300,6 +1367,8 @@ SET FEEDBACK OFF
 -- 직원번호 = 입사연도 + 연도별 순번 (이관 전에 퇴사한 직원 몫으로 번호가 빈 곳이 있음)
 -- 기술등급은 경영진이 경력을 보고 부여 (대략 총 경력 4년 미만 초급 / 10년 미만 중급 / 19년 미만 고급 / 그 이상 특급, 석사 +2년·박사 +4년)
 -- 2026-11-02 입사한 신입 2명은 아직 등급 미부여
+-- 권한: 경영진(임원) / 인사관리(경영지원실 인사 담당) / 일반직원
+-- 신입 정성우는 인사가 사번만 발급하고 아직 회원가입 전 (LoginID·Password NULL, 초대 코드 {INVITE_CODE} · {INVITE_EXPIRES}까지)
 -- ============================================================
 """)
     cols = ("EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, "
@@ -1309,16 +1378,28 @@ SET FEEDBACK OFF
         memo = " / ".join(x for x in [e.group, e.title or None, e.grade, e.status if e.retire else None,
                                       f"마지막 근무일 {e.retire}" if e.retire else None] if x)
         w(f"-- {e.name} ({memo})")
-        w(f"INSERT INTO Employee ({cols}) VALUES ({q(e.id)}, {q(e.email)}, {q(pw)}, {q(e.name)}, "
-          f"{q(enc)}, {q(hs)}, {q(e.edu)}, {dt(e.hire)}, {q(e.group)}, {q(e.auth)}, {q(e.grade)}, {q(e.status)});")
+        login, pw = ("NULL", "NULL") if e.noaccount else (q(e.email), q(pw))
+        values = (f"{q(e.id)}, {login}, {pw}, {q(e.name)}, "
+                  f"{q(enc)}, {q(hs)}, {q(e.edu)}, {dt(e.hire)}, {q(e.group)}, {q(e.auth)}, {q(e.grade)}, {q(e.status)}")
+        if e.noaccount:
+            # 가입 전 직원은 인사가 발급한 초대 코드를 가짐 (원문 INVITE_CODE, 시연용으로 만료일을 넉넉히)
+            w(f"INSERT INTO Employee ({cols}, InviteCodeHash, InviteExpiresAt) VALUES ({values}, "
+              f"{q(hashlib.sha256(INVITE_CODE.replace('-', '').encode()).hexdigest())}, {dt(INVITE_EXPIRES)});")
+        else:
+            w(f"INSERT INTO Employee ({cols}) VALUES ({values});")
 
     w("""
 -- ============================================================
--- 3. Skill — 국내 SI 현장에서 쓰는 기술 목록
+-- 3. Skill — 국내 SI 현장에서 쓰는 기술 + 비개발 직군 업무 기술 (승인)
+-- 끝의 검토중 기술은 직원이 직접 요청해 인사 검토를 기다리는 것 (요청자 본인 프로필에만 보임)
 -- ============================================================
 """)
     for name, cat in SKILLS:
         w(f"INSERT INTO Skill (SkillName, Category) VALUES ({q(name)}, {q(cat)});")
+    by_name = {e.name: e for e in emps}
+    for who, name, cat in SKILL_REQUESTS:
+        w(f"INSERT INTO Skill (SkillName, Category, Status, RequestedBy) "
+          f"VALUES ({q(name)}, {q(cat)}, '검토중', {q(by_name[who].id)});")
 
     w("""
 -- ============================================================
@@ -1348,10 +1429,11 @@ SET FEEDBACK OFF
     w(f"""
 -- ============================================================
 -- 6. EmployeeSkill — 직원 본인이 등록한 보유 기술
--- 정성우(신입)는 아직 미등록, 마케팅·경영관리 직원은 등록하지 않음
+-- 정성우(신입)는 아직 가입 전이라 미등록. 검토중 기술도 요청한 직원에게 연결
 -- ============================================================
 """)
-    for e, sname in sorted(skills, key=lambda x: (x[0].id, x[1])):
+    rows = skills + [(by_name[who], name) for who, name, _ in SKILL_REQUESTS]
+    for e, sname in sorted(rows, key=lambda x: (x[0].id, x[1])):
         w(f"INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT {q(e.id)}, SkillID FROM Skill WHERE SkillName = {q(sname)};")
 
     w(f"""
