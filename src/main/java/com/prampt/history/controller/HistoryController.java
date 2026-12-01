@@ -2,6 +2,7 @@ package com.prampt.history.controller;
 
 import com.prampt.common.access.CAccess;
 import com.prampt.common.access.CSessionAccess;
+import com.prampt.common.code.CodeValues;
 import com.prampt.history.dto.HistoryDto;
 import com.prampt.history.service.HistoryService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,8 +28,8 @@ public class HistoryController {
         return service.byEmployee(CSessionAccess.employeeId(request));
     }
 
-    @CAccess @GetMapping("/api/history/employees/{employeeId}")
-    @Operation(summary = "C-16 직원별 참여 이력", description = "경영진만 조회. 퇴직자의 이력도 포함합니다.")
+    @CAccess(roles = {CodeValues.MANAGER, CodeValues.HR}) @GetMapping("/api/history/employees/{employeeId}")
+    @Operation(summary = "C-16 직원별 참여 이력", description = "경영진·인사관리 조회 (개인별 경력관리). 퇴직자의 이력도 포함합니다.")
     public List<HistoryDto> employee(@PathVariable @Pattern(regexp = "[0-9]{8}") String employeeId) {
         return service.byEmployee(employeeId);
     }

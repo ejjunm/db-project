@@ -21,7 +21,7 @@ public class CModuleConfiguration implements WebMvcConfigurer {
             public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
                 if (handler instanceof HandlerMethod method) {
                     CAccess access = method.getMethodAnnotation(CAccess.class);
-                    if (access != null) CSessionAccess.require(request, access.managerOnly());
+                    if (access != null) CSessionAccess.require(request, access);
                 }
                 return true;
             }
