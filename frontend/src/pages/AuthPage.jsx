@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { BrandMark } from '../layouts/MainLayout'
-import { login, register } from '../services/auth'
+import { login, register, verifySignup } from '../services/auth'
 import { api, query } from '../services/api'
-import { EDUCATIONS, JOB_GROUPS, passwordError } from '../services/domain'
+import { passwordError } from '../services/domain'
 
 const TITLES = {
   login: ['SIGN IN', '로그인', '사내 계정(이메일)으로 로그인해 주세요.'],
-  register: ['SIGN UP', '회원가입', '계정 정보와 인사 정보를 입력하면 바로 로그인할 수 있습니다.'],
-  'forgot-password': ['PASSWORD', '비밀번호 초기화 안내', '비밀번호는 경영진 담당자가 초기화합니다.'],
+  register: ['SIGN UP', '회원가입', '인사 담당자에게 받은 직원번호로 본인 확인을 한 뒤 계정을 만듭니다.'],
+  'forgot-password': ['PASSWORD', '비밀번호 초기화 안내', '비밀번호는 인사 담당자가 초기화합니다.'],
 }
 
 function AuthHero() {
@@ -32,6 +32,8 @@ export default function AuthPage({ mode, onLogin }) {
   const [idStatus, setIdStatus] = useState(null)
   const [busy, setBusy] = useState(false)
   const [checking, setChecking] = useState(false)
+  // Sign-up step 1 result: the HR record the visitor proved to be (rrn kept only in memory for step 2).
+  const [identity, setIdentity] = useState(null)
   const signup = mode === 'register'
   const forgot = mode === 'forgot-password'
   const [eyebrow, title, subtitle] = TITLES[mode]
@@ -44,6 +46,20 @@ export default function AuthPage({ mode, onLogin }) {
       setIdStatus(result.available ? { ok: true, text: '사용 가능한 이메일입니다. 최종 중복 확인은 가입할 때 진행됩니다.' } : { ok: false, text: '이미 사용 중인 이메일입니다. 다른 이메일을 입력해 주세요.' })
     } catch (failure) { setError(failure.message) } finally { setChecking(false) }
   }
+  async function verify(event) {
+    event.preventDefault()
+    if (busy) return
+    setError(''); setNotice('')
+    const form = Object.fromEntries(new FormData(event.currentTarget))
+    const body = { employeeId: form.employeeId.trim(), employeeName: form.employeeName.trim(), rrn: form.rrn.trim() }
+    if (!/^\d{8}$/.test(body.employeeId) || body.employeeId.endsWith('0000')) { setError('직원번호는 입사연도 4자리와 순번 4자리입니다. 인사 담당자에게 받은 번호를 확인해 주세요.'); return }
+    if (!body.employeeName) { setError('이름을 입력해 주세요.'); return }
+    if (!/^\d{6}-?\d{7}$/.test(body.rrn)) { setError('주민등록번호는 숫자 13자리로 입력해 주세요.'); return }
+    setBusy(true)
+    try {
+      setIdentity({ ...(await verifySignup(body)), rrn: body.rrn })
+    } catch (failure) { setError(failure.message) } finally { setBusy(false) }
+  }
   async function submit(event) {
     event.preventDefault()
     if (busy) return
@@ -54,15 +70,11 @@ export default function AuthPage({ mode, onLogin }) {
       const invalid = passwordError(form.password)
       if (invalid) { setError(invalid); return }
       if (form.password !== form.confirmation) { setError('비밀번호가 일치하지 않습니다.'); return }
-      if (!form.employeeName.trim()) { setError('이름을 입력해 주세요.'); return }
-      if (!/^\d{8}$/.test(form.employeeId) || form.employeeId.endsWith('0000') || !form.employeeId.startsWith(form.hireDate.slice(0, 4))) {
-        setError('직원번호는 입사연도 4자리와 순번 4자리입니다. 발급받은 번호를 확인해 주세요.'); return
-      }
     }
     setBusy(true)
     try {
       if (signup) {
-        await register({ loginId, password: form.password, employeeId: form.employeeId, employeeName: form.employeeName.trim(), rrn: form.rrn, finalEducation: form.finalEducation, hireDate: form.hireDate, jobGroup: form.jobGroup })
+        await register({ employeeId: identity.employeeId, employeeName: identity.employeeName, rrn: identity.rrn, loginId, password: form.password })
         navigate('/login', { replace: true, state: { registered: true, email: loginId } })
       } else {
         onLogin(await login(loginId, form.password))
@@ -77,41 +89,42 @@ export default function AuthPage({ mode, onLogin }) {
     </span>
     {idStatus && <small className={`field-status ${idStatus.ok ? 'ok' : 'taken'}`} role="status">{idStatus.text}</small>}
   </label>
-  return <div className={`auth-layout ${signup ? 'wide' : ''}`}>
+  const verifyForm = <form onSubmit={verify}><fieldset disabled={busy}>
+    <ol className="step-track" aria-label="가입 단계"><li className="current">본인 확인</li><li>계정 만들기</li></ol>
+    <label className="field">직원번호<input name="employeeId" inputMode="numeric" pattern="[0-9]{8}" maxLength={8} placeholder="인사 담당자에게 받은 8자리" required autoFocus /></label>
+    <label className="field">이름<input name="employeeName" autoComplete="name" required maxLength={50} /></label>
+    <label className="field">주민등록번호<input name="rrn" autoComplete="off" inputMode="numeric" pattern="[0-9]{6}-?[0-9]{7}" maxLength={14} placeholder="000000-0000000" required /></label>
+    <p className="help-text field-hint">인사 담당자가 입사 등록 때 입력한 정보와 같아야 합니다. 주민등록번호는 확인에만 쓰고 화면에 다시 표시하지 않습니다.</p>
+    <button className="primary-button">{busy ? '확인 중…' : '본인 확인'}</button>
+  </fieldset></form>
+  const accountForm = <form onSubmit={submit}><fieldset disabled={busy || checking}>
+    <ol className="step-track" aria-label="가입 단계"><li className="done">본인 확인</li><li className="current">계정 만들기</li></ol>
+    {identity && <dl className="identity-card">{[['직원번호', identity.employeeId], ['이름', identity.employeeName], ['입사일', identity.hireDate], ['직군', identity.jobGroup]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+    {emailField}
+    <div className="form-grid">
+      <label className="field">비밀번호<input type="password" name="password" autoComplete="new-password" required minLength={8} maxLength={64} /></label>
+      <label className="field">비밀번호 확인<input name="confirmation" type="password" autoComplete="new-password" required minLength={8} maxLength={64} /></label>
+    </div>
+    <p className="help-text field-hint">영문·숫자·특수문자 포함 8~64자, 공백 제외</p>
+    <button className="primary-button">{busy ? '처리 중…' : '가입하기'}</button>
+    <button type="button" className="button ghost full step-back" onClick={() => { setIdentity(null); setError('') }}>다른 직원번호로 다시 확인</button>
+  </fieldset></form>
+  return <div className="auth-layout">
     <AuthHero />
     <main className="auth-main">
       <div className="auth-form-wrap">
         <p className="eyebrow">{eyebrow}</p><h2>{title}</h2><p className="auth-subtitle">{subtitle}</p>
         {error && <p className="form-message error" role="alert">{error}</p>}
         {notice && <p className="form-message success" role="status">{notice}</p>}
-        {forgot ? <div className="form-note column"><p>비밀번호를 잊으셨다면 경영진 담당자에게 초기화를 요청해 주세요.</p><p>발급받은 임시 비밀번호로 로그인한 뒤 <strong>내 정보·경력</strong>에서 새 비밀번호로 변경할 수 있습니다.</p></div> : <form onSubmit={submit}>
-          <fieldset disabled={busy || checking}>
-            {signup ? <>
-              <h3 className="form-step"><span>1</span>계정 정보</h3>
-              {emailField}
-              <div className="form-grid">
-                <label className="field">비밀번호<input type="password" name="password" autoComplete="new-password" required minLength={8} maxLength={64} /></label>
-                <label className="field">비밀번호 확인<input name="confirmation" type="password" autoComplete="new-password" required minLength={8} maxLength={64} /></label>
-              </div>
-              <p className="help-text field-hint">영문·숫자·특수문자 포함 8~64자, 공백 제외</p>
-              <h3 className="form-step"><span>2</span>인사 정보</h3>
-              <div className="form-grid">
-                <label className="field">이름<input name="employeeName" autoComplete="name" required maxLength={50} /></label>
-                <label className="field">입사일<input name="hireDate" type="date" required /></label>
-                <label className="field">직원번호<input name="employeeId" inputMode="numeric" pattern="[0-9]{8}" maxLength={8} placeholder="입사연도 + 순번 4자리" required /></label>
-                <label className="field">주민등록번호<input name="rrn" autoComplete="off" inputMode="numeric" pattern="[0-9]{6}-?[0-9]{7}" maxLength={14} placeholder="000000-0000000" required /></label>
-                <label className="field">최종 학력<select name="finalEducation" required>{EDUCATIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
-                <label className="field">직군<select name="jobGroup" required>{JOB_GROUPS.map((item) => <option key={item}>{item}</option>)}</select></label>
-              </div>
-              <p className="help-text field-hint">주민등록번호는 암호화해 저장하며 화면에는 뒷자리를 가려서 표시합니다.</p>
-            </> : <>
+        {forgot ? <div className="form-note column"><p>비밀번호를 잊으셨다면 인사 담당자에게 초기화를 요청해 주세요.</p><p>발급받은 임시 비밀번호로 로그인한 뒤 <strong>내 정보·경력</strong>에서 새 비밀번호로 변경할 수 있습니다.</p></div>
+          : signup ? (identity ? accountForm : verifyForm)
+            : <form onSubmit={submit}><fieldset disabled={busy}>
               {emailField}
               <label className="field">비밀번호<input type="password" name="password" autoComplete="current-password" required /></label>
-            </>}
-            <button className="primary-button" disabled={busy || checking}>{busy ? '처리 중…' : signup ? '가입하기' : '로그인'}</button>
-          </fieldset>
-        </form>}
+              <button className="primary-button">{busy ? '처리 중…' : '로그인'}</button>
+            </fieldset></form>}
         <p className="auth-switch">{signup || forgot ? <Link to="/login">로그인으로 돌아가기</Link> : <><span>계정이 없으신가요?</span><Link to="/register">회원가입</Link><span className="dot">·</span><Link to="/forgot-password">비밀번호 찾기</Link></>}</p>
+        {signup && !identity && <p className="auth-note">아직 직원번호가 없다면 인사 담당자에게 입사 등록을 요청해 주세요.</p>}
       </div>
       <footer className="auth-footer">© 2026 ㈜프람트솔루션 · 사내 업무 시스템</footer>
     </main>
