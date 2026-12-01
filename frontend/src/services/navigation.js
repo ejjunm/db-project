@@ -18,6 +18,7 @@ export const MENU_GROUPS = [
     { to: '/customers', label: '고객사·담당자', icon: 'building', permission: PERMISSIONS.CUSTOMER_MANAGE },
   ] },
   { label: '인력', items: [
+    { to: '/admin/employees/new', label: '직원 등록', icon: 'badge', permission: PERMISSIONS.EMPLOYEE_REGISTER },
     { to: '/admin/permissions', label: '직원 검색·권한', icon: 'users', permission: PERMISSIONS.PERMISSION_MANAGE },
     { to: '/admin/history', label: '투입 이력 조회', icon: 'calendar', permission: PERMISSIONS.HISTORY_MANAGE },
   ] },

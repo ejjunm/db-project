@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { careerError, hrChanges } from '../src/services/employeeForms.js'
+import { careerError, hrChanges, managementLimits, registerError, sameSkillName, skillNameError } from '../src/services/employeeForms.js'
 
 test('career dates respect hire-date boundary and inclusive overlaps while editing excludes itself', () => {
   const existing = [{ careerId: 7, startDate: '2022-01-01', endDate: '2022-06-30' }]
@@ -17,4 +17,34 @@ test('HR patch preserves masked RRN and unchanged fields; only explicit replacem
   assert.deepEqual(hrChanges({ techGrade: '중급', hireDate: employee.hireDate, jobGroup: '연구개발', rrn: ' 900101-1234567 ' }, employee), {
     techGrade: '중급', jobGroup: '연구개발', rrn: '900101-1234567',
   })
+})
+
+test('HR cannot touch executive accounts, HR role only for management staff, unregistered employees cannot be reset', () => {
+  const hr = { employeeId: '20200007', authLevel: '인사관리' }
+  const executive = { employeeId: '20110001', authLevel: '경영진', jobGroup: '경영관리', loginId: 'ceo@prampt.co.kr' }
+  const locked = managementLimits(hr, executive)
+  assert.equal(locked.lockedExecutive, true)
+  assert.equal(locked.resetPassword || locked.changeStatus || locked.changeAuth, false)
+  const developer = { employeeId: '20260011', authLevel: '일반직원', jobGroup: '개발', loginId: null }
+  const forHr = managementLimits(hr, developer)
+  assert.deepEqual(forHr.authOptions, ['일반직원'])
+  assert.equal(forHr.resetPassword, false, 'no account yet')
+  assert.deepEqual(managementLimits({ employeeId: '20110001', authLevel: '경영진' }, { ...developer, jobGroup: '경영관리' }).authOptions, ['일반직원', '인사관리', '경영진'])
+  assert.equal(managementLimits(hr, hr).changeAuth, false, 'own role is fixed')
+})
+
+test('skill names follow the server rule and compare like the unique index', () => {
+  assert.equal(skillNameError('  Premiere   Pro '), '')
+  assert.equal(skillNameError('고객 관계 관리(CRM)'), '')
+  for (const bad of ['', '-Java', 'Java<script>', '가'.repeat(31)]) assert.ok(skillNameError(bad), bad)
+  assert.ok(sameSkillName('Spring Boot', 'springboot'))
+  assert.equal(sameSkillName('자바스크립트', 'JavaScript'), false, 'aliases are left to HR merge')
+})
+
+test('new hires can be registered up to a year ahead', () => {
+  const form = { employeeName: '한지민', rrn: '030305-4123456', hireDate: '2026-12-14' }
+  assert.equal(registerError(form, '2026-12-01'), '')
+  assert.ok(registerError({ ...form, hireDate: '2027-12-03' }, '2026-12-01'))
+  assert.ok(registerError({ ...form, rrn: '0303054' }, '2026-12-01'))
+  assert.ok(registerError({ ...form, employeeName: '  ' }, '2026-12-01'))
 })
