@@ -67,3 +67,18 @@ test('assignment picker shows projects assigned today, waiting, or not yet hired
   assert.equal(staffingLabel({ employeeId: 'C', hireDate: '2025-01-01' }, rows, 'P9', '2026-11-12'), '대기')
   assert.equal(staffingLabel({ employeeId: 'C', hireDate: '2026-12-01' }, rows, 'P9', '2026-11-12'), '입사 예정')
 })
+
+test('workforce summary counts every job group but only developers as busy or idle', async () => {
+  const { workforceSummary } = await import('../src/services/dashboard.js')
+  const employees = [
+    { employeeId: '1', jobGroup: '개발', employmentStatus: '재직', hireDate: '2020-01-01', techGrade: '중급', hasAccount: true },
+    { employeeId: '2', jobGroup: '개발', employmentStatus: '재직', hireDate: '2021-01-01', techGrade: null, hasAccount: true },
+    { employeeId: '3', jobGroup: '개발', employmentStatus: '재직', hireDate: '2026-12-14', techGrade: null, hasAccount: false },
+    { employeeId: '4', jobGroup: '마케팅', employmentStatus: '재직', hireDate: '2022-01-01', hasAccount: true },
+    { employeeId: '5', jobGroup: '마케팅', employmentStatus: '퇴직', hireDate: '2019-01-01', hasAccount: true },
+  ]
+  const [dev, marketing] = workforceSummary(employees, '2026-12-01', [{ employeeId: '1' }])
+  assert.deepEqual(dev, { jobGroup: '개발', active: 2, upcoming: 1, noAccount: 1, ungraded: 1, busy: 1, idle: 1 })
+  assert.deepEqual(marketing, { jobGroup: '마케팅', active: 1, upcoming: 0, noAccount: 0, ungraded: null, busy: null, idle: null })
+  assert.equal(workforceSummary(employees, '2026-12-01')[0].busy, null, 'no staffing data for HR')
+})
