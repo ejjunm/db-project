@@ -66,7 +66,7 @@ public class SkillController {
     }
 
     @CAccess(roles = {CodeValues.MANAGER, CodeValues.HR})
-    @Operation(summary = "C-06 기술 병합", description = "이 기술의 보유자를 승인된 대상 기술로 옮기고 이 기술을 삭제. movedCount = 새로 옮겨진 직원 수")
+    @Operation(summary = "C-06 기술 병합", description = "검토중 요청의 보유자를 승인된 대상 기술로 옮기고 요청을 삭제. movedCount = 새로 옮겨진 직원 수. 승인된 기술끼리 409")
     @PostMapping("/api/skills/{skillId}/merge")
     public Map<String, Integer> merge(@PathVariable long skillId, @Valid @RequestBody MergeInput input) {
         return Map.of("movedCount", service.merge(skillId, input));

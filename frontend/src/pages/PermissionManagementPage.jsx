@@ -5,15 +5,15 @@ import RemoteState from '../components/RemoteState'
 import PageHeader from '../components/PageHeader'
 import SearchSelect from '../components/SearchSelect'
 import { api, query } from '../services/api'
-import { JOB_GROUPS } from '../services/domain'
+import { JOB_GROUPS, todaySeoul } from '../services/domain'
 import { AUTH_LEVELS, authLabel } from '../services/auth'
 import { hrChanges, managementLimits, TECH_GRADES } from '../services/employeeForms'
 import { hasPermission, PERMISSIONS } from '../services/permissions'
 
 const AUTH_HELP = {
   일반직원: '내 정보·경력, 참여 이력, 평가 작성만 사용합니다.',
-  인사관리: '직원 등록·직원번호 발급, 인사정보·권한·퇴직, 기술 관리와 평가 결과·인센티브 자료를 다룹니다. 경영관리 직군만 받을 수 있습니다.',
-  경영진: '모든 기능을 사용합니다. 프로젝트·투입·고객사 관리는 경영진만 할 수 있습니다.',
+  인사관리: '직원 등록·직원번호 발급, 인사정보·일반 직원 계정(비밀번호 초기화·퇴직), 기술 관리와 평가 결과·인센티브 자료를 다룹니다. 경영관리 직군만 받을 수 있습니다.',
+  경영진: '모든 기능을 사용합니다. 권한 부여·회수와 프로젝트·투입·고객사 관리는 경영진만 할 수 있습니다.',
 }
 
 function EmployeeEditor({ employeeId, user, permissions, onChanged }) {
@@ -22,14 +22,16 @@ function EmployeeEditor({ employeeId, user, permissions, onChanged }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [temporary, setTemporary] = useState('')
+  const [invite, setInvite] = useState(null)
   // RRN is only corrected when it was mistyped at signup (SFR-002-04), so its input stays hidden until asked for.
   const [fixRrn, setFixRrn] = useState(false)
   async function change(suffix, body, message) {
     if (busy) return
-    setError(''); setNotice(''); setTemporary(''); setBusy(true)
+    setError(''); setNotice(''); setTemporary(''); setInvite(null); setBusy(true)
     try {
-      const result = await api(`/employees/${employeeId}/${suffix}`, { method: suffix === 'password-reset' ? 'POST' : 'PATCH', ...(body ? { body } : {}) })
+      const result = await api(`/employees/${employeeId}/${suffix}`, { method: ['password-reset', 'invite'].includes(suffix) ? 'POST' : 'PATCH', ...(body ? { body } : {}) })
       if (result?.tempPassword) setTemporary(result.tempPassword)
+      if (result?.inviteCode) setInvite(result)
       setNotice(message); setFixRrn(false); employee.reload(); onChanged()
     } catch (failure) { setError(failure.message) } finally { setBusy(false) }
   }
@@ -54,22 +56,24 @@ function EmployeeEditor({ employeeId, user, permissions, onChanged }) {
         <div><h2>{e.employeeName} <span className={`state-tag ${e.employmentStatus === '재직' ? '' : 'off'}`}>{e.employmentStatus}</span>{!limits.hasAccount && <span className="state-tag waiting">미가입</span>}</h2><p>{e.employeeId} · {e.loginId || '아직 회원가입하지 않았습니다'}</p></div>
         <div className="header-actions">
           {hasPermission(permissions, PERMISSIONS.HISTORY_MANAGE) && <Link className="button ghost compact" to={`/admin/history?employeeId=${e.employeeId}`}>투입 이력</Link>}
-          <button className="button ghost compact" disabled={busy || !limits.resetPassword} title={!limits.hasAccount ? '가입 후에 초기화할 수 있습니다.' : undefined} onClick={() => { if (window.confirm('이 직원의 비밀번호를 초기화하시겠습니까?')) change('password-reset', null, '임시 비밀번호를 발급했습니다.') }}>비밀번호 초기화</button>
+          {limits.hasAccount ? <button className="button ghost compact" disabled={busy || !limits.resetPassword} onClick={() => { if (window.confirm('이 직원의 비밀번호를 초기화하시겠습니까?')) change('password-reset', null, '임시 비밀번호를 발급했습니다.') }}>비밀번호 초기화</button>
+            : <button className="button ghost compact" disabled={busy || !limits.reissueInvite} onClick={() => { if (window.confirm('초대 코드를 새로 발급하시겠습니까? 이전 코드는 바로 쓸 수 없게 됩니다.')) change('invite', null, '초대 코드를 새로 발급했습니다.') }}>초대 코드 재발급</button>}
           <button className="button danger compact" disabled={busy || !limits.changeStatus} onClick={() => { const employmentStatus = e.employmentStatus === '재직' ? '퇴직' : '재직'; if (window.confirm(`${employmentStatus} 상태로 변경하시겠습니까? 기존 이력은 유지됩니다.`)) change('status', { employmentStatus }, '재직 상태를 변경했습니다.') }}>{e.employmentStatus === '재직' ? '퇴직 처리' : '재직으로 복원'}</button>
         </div>
       </header>
       <div className="editor-body">
         {error && <p className="form-message error" role="alert">{error}</p>}{notice && <p className="form-message success" role="status">{notice}</p>}
         {temporary && <div className="form-message" role="status">임시 비밀번호: <strong>{temporary}</strong><p>직원에게 전달 후 닫아 주세요. 다시 조회할 수 없습니다.</p><button className="button ghost compact" onClick={() => setTemporary('')}>닫기</button></div>}
-        {self && <p className="help-text">본인의 권한·재직 상태는 변경할 수 없습니다.</p>}
-        {limits.lockedExecutive && <p className="form-message" role="status">경영진 계정의 권한·비밀번호·재직 상태는 경영진만 바꿀 수 있습니다. 인사정보(기술등급·입사일 등)는 수정할 수 있습니다.</p>}
-        {!limits.hasAccount && <p className="form-message" role="status">직원번호 <strong>{e.employeeId}</strong>로 아직 회원가입하지 않았습니다. 직원에게 번호를 전달해 주세요.</p>}
+        {invite && <div className="form-message" role="status">초대 코드: <strong className="mono">{invite.inviteCode}</strong> ({invite.inviteExpiresAt}까지)<p>직원의 개인 연락처로 직원번호와 함께 전달해 주세요. 다시 조회할 수 없습니다.</p><button className="button ghost compact" onClick={() => setInvite(null)}>닫기</button></div>}
+        {self && <p className="help-text">본인의 인사정보·권한·재직 상태는 직접 바꿀 수 없습니다. 다른 담당자에게 요청해 주세요.</p>}
+        {limits.lockedAccount && <p className="form-message" role="status">{authLabel(e.authLevel)} 계정의 비밀번호·재직 상태는 경영진만 바꿀 수 있습니다 (관리자 계정 보호). 인사정보(기술등급·입사일 등)는 수정할 수 있습니다.</p>}
+        {!limits.hasAccount && <p className="form-message" role="status">직원번호 <strong>{e.employeeId}</strong>로 아직 회원가입하지 않았습니다. {e.inviteExpiresAt ? (e.inviteExpiresAt < todaySeoul() ? `초대 코드가 ${e.inviteExpiresAt}에 만료됐습니다. 재발급해 전달해 주세요.` : `초대 코드는 ${e.inviteExpiresAt}까지 쓸 수 있습니다.`) : '초대 코드를 발급해 전달해 주세요.'}</p>}
         <dl className="detail-list boxed">{[['주민등록번호', e.rrn], ['최종 학력', e.finalEducation], ['입사일', e.hireDate], ['직군', e.jobGroup], ['기술등급', e.techGrade], ['권한', authLabel(e.authLevel)], ['총 경력', e.totalCareer]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}</dl>
         <section className="editor-section"><h3>보유 기술</h3>{e.skills.length ? <ul className="skill-list">{e.skills.map((skill) => <li key={skill.skillId}>{skill.skillName} · {skill.category}{skill.status === '검토중' && <em className="pending-tag">검토중</em>}</li>)}</ul> : <p className="help-text">등록된 기술이 없습니다.</p>}</section>
         <section className="editor-section"><h3>입사 전 경력</h3>{e.careers.map((career) => <article className="record-card" key={career.careerId}><h4>{career.companyName}</h4><p>{career.startDate} ~ {career.endDate} · {career.roleDescription || '직무 미입력'}</p><p className="wrap-cell">{career.workDescription}</p></article>)}{!e.careers.length && <p className="help-text">등록된 경력이 없습니다.</p>}</section>
         <div className="editor-forms">
           <form className="editor-section" key={`${e.hireDate}:${e.techGrade}:${e.jobGroup}:${e.rrn}`} onSubmit={saveHr}><h3>인사정보 수정</h3>
-            <fieldset disabled={busy}>
+            <fieldset disabled={busy || !limits.editHr}>
               <div className="form-grid">
                 <label className="field">기술등급<select name="techGrade" defaultValue={e.techGrade || ''}><option value="" disabled>등급 미정</option>{TECH_GRADES.map((grade) => <option key={grade}>{grade}</option>)}</select></label>
                 <label className="field">직군<select name="jobGroup" defaultValue={e.jobGroup} required>{JOB_GROUPS.map((group) => <option key={group}>{group}</option>)}</select></label>
@@ -84,8 +88,9 @@ function EmployeeEditor({ employeeId, user, permissions, onChanged }) {
           <form className="editor-section" key={e.authLevel} onSubmit={(event) => { event.preventDefault(); const next = new FormData(event.currentTarget).get('authLevel'); if (window.confirm(`이 직원의 권한을 ${authLabel(next)}(으)로 변경하시겠습니까?`)) change('auth-level', { authLevel: next }, '권한을 변경했습니다.') }}><h3>권한</h3>
             <fieldset disabled={busy || !limits.changeAuth}>
               <label className="field">권한<select name="authLevel" defaultValue={e.authLevel} onChange={(event) => setAuthLevel(event.target.value)}>{limits.authOptions.map((level) => <option key={level} value={level}>{authLabel(level)}</option>)}</select></label>
-              <p className="help-text">{AUTH_HELP[authLevel || e.authLevel]}{e.jobGroup !== '경영관리' && ' 인사·경영관리 권한은 경영관리 직군에게만 줄 수 있습니다.'}{user.authLevel !== AUTH_LEVELS.MANAGER && ' 경영진 권한은 경영진만 부여할 수 있습니다.'}</p>
-              <div className="form-actions"><button className="button primary">권한 저장</button></div>
+              <p className="help-text">{AUTH_HELP[authLevel || e.authLevel]}{user.authLevel === AUTH_LEVELS.MANAGER && e.jobGroup !== '경영관리' && ' 인사·경영관리 권한은 경영관리 직군에게만 줄 수 있습니다.'}</p>
+              {user.authLevel === AUTH_LEVELS.MANAGER ? <div className="form-actions"><button className="button primary">권한 저장</button></div>
+                : <p className="form-message" role="status">권한 부여·회수는 경영진만 할 수 있습니다. 필요하면 경영진에게 요청해 주세요.</p>}
             </fieldset>
           </form>
         </div>

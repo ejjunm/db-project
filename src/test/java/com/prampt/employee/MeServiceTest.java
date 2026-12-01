@@ -67,5 +67,14 @@ class MeServiceTest {
         expect("NOT_FOUND", HttpStatus.NOT_FOUND, () -> service.addSkill("20260005", 3L));
         service.removeSkill("20260005", 2L);
         expect("NOT_FOUND", HttpStatus.NOT_FOUND, () -> service.removeSkill("20260005", 2L));
+        assertTrue(mapper.skillCatalog.containsKey(2L), "승인된 기술은 그대로");
+    }
+
+    @Test void removingOwnUnusedRequestWithdrawsIt() {
+        // 3번은 20260002가 요청한 검토중 기술. 요청자가 빼면 보유자가 없어 요청도 철회
+        mapper.add("20260002", "req@prampt.co.kr", "x", "마케팅", "일반직원", "재직", java.time.LocalDate.of(2026, 1, 5))
+            .skills.add(3L);
+        service.removeSkill("20260002", 3L);
+        assertFalse(mapper.skillCatalog.containsKey(3L));
     }
 }

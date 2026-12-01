@@ -67,7 +67,7 @@ export default function HistoryManagementPage({ permissions }) {
     </form>}
     {path ? <RemoteState resource={history}>{history.data && <section className="panel table-panel">
       <div className="panel-heading"><h2>{mode === 'date' ? `${date} 기준` : `${employees.data?.find((employee) => employee.employeeId === employeeId)?.employeeName ?? employeeId} 전체 이력`} · {history.data.length}건</h2></div>
-      <HistoryTable rows={history.data} showEmployee={mode === 'date'} />
+      <HistoryTable rows={history.data} showEmployee={mode === 'date'} linkProjects={hasPermission(permissions, PERMISSIONS.PROJECT_VIEW)} />
     </section>}</RemoteState> : !invalid && <p className="panel empty-state">조회할 직원을 선택해 주세요.</p>}
   </section>
 }

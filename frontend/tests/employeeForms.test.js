@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { careerError, hrChanges, managementLimits, registerError, sameSkillName, skillNameError } from '../src/services/employeeForms.js'
+import { careerError, hrChanges, inviteCodeValue, managementLimits, registerError, sameSkillName, skillNameError } from '../src/services/employeeForms.js'
 
 test('career dates respect hire-date boundary and inclusive overlaps while editing excludes itself', () => {
   const existing = [{ careerId: 7, startDate: '2022-01-01', endDate: '2022-06-30' }]
@@ -19,18 +19,33 @@ test('HR patch preserves masked RRN and unchanged fields; only explicit replacem
   })
 })
 
-test('HR cannot touch executive accounts, HR role only for management staff, unregistered employees cannot be reset', () => {
+test('only executives change roles; HR cannot touch privileged accounts; nobody edits their own record', () => {
   const hr = { employeeId: '20200007', authLevel: '인사관리' }
-  const executive = { employeeId: '20110001', authLevel: '경영진', jobGroup: '경영관리', loginId: 'ceo@prampt.co.kr' }
-  const locked = managementLimits(hr, executive)
-  assert.equal(locked.lockedExecutive, true)
-  assert.equal(locked.resetPassword || locked.changeStatus || locked.changeAuth, false)
-  const developer = { employeeId: '20260011', authLevel: '일반직원', jobGroup: '개발', loginId: null }
+  const ceo = { employeeId: '20110001', authLevel: '경영진' }
+  const executive = { ...ceo, jobGroup: '경영관리', loginId: 'ceo@prampt.co.kr', employmentStatus: '재직' }
+  const peerHr = { employeeId: '20160004', authLevel: '인사관리', jobGroup: '경영관리', loginId: 'hr2@prampt.co.kr', employmentStatus: '재직' }
+  for (const target of [executive, peerHr]) {
+    const locked = managementLimits(hr, target)
+    assert.equal(locked.lockedAccount, true)
+    assert.equal(locked.resetPassword || locked.changeStatus || locked.changeAuth, false)
+    assert.equal(locked.editHr, true, 'HR still keeps the HR record up to date')
+  }
+  const developer = { employeeId: '20260011', authLevel: '일반직원', jobGroup: '개발', loginId: null, employmentStatus: '재직' }
   const forHr = managementLimits(hr, developer)
+  assert.equal(forHr.changeAuth, false, 'roles are granted by executives')
   assert.deepEqual(forHr.authOptions, ['일반직원'])
   assert.equal(forHr.resetPassword, false, 'no account yet')
-  assert.deepEqual(managementLimits({ employeeId: '20110001', authLevel: '경영진' }, { ...developer, jobGroup: '경영관리' }).authOptions, ['일반직원', '인사관리', '경영진'])
-  assert.equal(managementLimits(hr, hr).changeAuth, false, 'own role is fixed')
+  assert.equal(forHr.reissueInvite, true)
+  assert.equal(managementLimits(hr, { ...developer, loginId: 'x@prampt.co.kr' }).resetPassword, true)
+  assert.deepEqual(managementLimits(ceo, { ...developer, jobGroup: '경영관리' }).authOptions, ['일반직원', '인사관리', '경영진'])
+  assert.equal(managementLimits(ceo, peerHr).resetPassword, true)
+  const own = managementLimits(hr, { ...peerHr, employeeId: hr.employeeId })
+  assert.equal(own.changeStatus || own.editHr, false, 'own record is handled by someone else')
+})
+
+test('invite codes ignore case, spaces and the hyphen', () => {
+  assert.equal(inviteCodeValue(' prmt-7k2q '), 'PRMT7K2Q')
+  assert.equal(inviteCodeValue('PRMT 7K2Q'), 'PRMT7K2Q')
 })
 
 test('skill names follow the server rule and compare like the unique index', () => {

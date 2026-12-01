@@ -8,6 +8,7 @@ import com.prampt.common.BusinessException;
 import com.prampt.common.auth.SessionUser;
 import com.prampt.common.code.CodeValues;
 import com.prampt.common.id.EmployeeIdService;
+import com.prampt.common.security.InviteCode;
 import com.prampt.common.security.PasswordPolicy;
 import com.prampt.common.security.RrnCipher;
 import com.prampt.employee.dto.*;
@@ -25,10 +26,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 인사관리·경영진 직원 관리: A-13 검색, A-14 상세, A-15 인사정보, A-16 권한, A-17 비밀번호 초기화, A-18 퇴직,
- * A-19 직원 등록(직원번호 발급), A-20 등록 취소.
+ * A-19 직원 등록(직원번호·초대 코드 발급), A-20 등록 취소, A-21 초대 코드 재발급.
  *
- * 인사관리는 경영진 계정에 영향을 주는 작업(권한 부여·회수, 비밀번호 초기화, 퇴직 처리)을 할 수 없음:
- * 인사 담당자가 임원 비밀번호를 초기화해 임원 권한으로 로그인하는 식의 권한 상승을 막기 위함.
+ * 관리자 계정 보호 (실제 사내 시스템의 권한 관리 원칙):
+ *  - 권한 부여·회수는 경영진만 (컨트롤러 @ManagerOnly). 인사가 스스로 인사 담당자를 늘리거나 동료를 내보낼 수 없음
+ *  - 인사관리는 관리자 계정(인사관리·경영진)의 비밀번호 초기화·재직 상태 변경·등록 취소를 할 수 없음:
+ *    동료 인사 담당자나 임원의 비밀번호를 초기화해 그 계정으로 로그인하는 것을 막기 위함
+ *  - 누구도 본인의 인사정보·권한·재직 상태를 직접 바꿀 수 없음 (본인 기록은 다른 담당자가 처리)
  */
 @Profile("oracle")
 @Service
@@ -76,8 +80,9 @@ public class EmployeeAdminService {
     }
 
     /**
-     * A-19. 입사(예정)자를 등록하고 직원번호를 발급. 채번과 INSERT가 한 트랜잭션이라 등록이 실패하면 번호도 되돌아감.
-     * 같은 주민번호가 이미 있으면 409 DAR-002 (재입사는 기존 직원의 퇴직 되돌리기로 처리).
+     * A-19. 입사(예정)자를 등록하고 직원번호와 회원가입 초대 코드를 발급. 채번과 INSERT가 한 트랜잭션이라 등록이 실패하면 번호도 되돌아감.
+     * 초대 코드 원문은 응답으로 한 번만 보여 주고 DB에는 해시만. 같은 주민번호가 이미 있으면 409 DAR-002
+     * (재입사는 기존 직원의 퇴직 되돌리기로 처리).
      */
     @Transactional
     public RegisteredEmployee register(RegisterEmployeeRequest request) {
@@ -86,9 +91,11 @@ public class EmployeeAdminService {
             throw new BusinessException("AS-16", HttpStatus.BAD_REQUEST, "입사 예정자는 입사일 1년 전부터 등록할 수 있습니다.");
         }
         String employeeId = employeeIdService.next(req.hireDate().getYear());
+        String code = InviteCode.generate();
+        LocalDate expiresAt = inviteExpiry();
         try {
             mapper.insertRegistered(employeeId, req.employeeName(), rrnCipher.encrypt(req.rrn()), rrnCipher.hash(req.rrn()),
-                req.finalEducation(), req.hireDate(), req.jobGroup(), req.techGrade());
+                req.finalEducation(), req.hireDate(), req.jobGroup(), req.techGrade(), InviteCode.hash(code), expiresAt);
         } catch (DuplicateKeyException e) {
             String message = String.valueOf(e.getMostSpecificCause().getMessage()).toUpperCase(Locale.ROOT);
             if (message.contains("UQ_EMPLOYEE_RRNHASH")) {
@@ -96,14 +103,36 @@ public class EmployeeAdminService {
             }
             throw e;
         }
-        return new RegisteredEmployee(employeeId, req.employeeName(), req.hireDate(), req.jobGroup());
+        return new RegisteredEmployee(employeeId, req.employeeName(), req.hireDate(), req.jobGroup(), code, expiresAt);
+    }
+
+    /**
+     * A-21. 초대 코드를 잃어버렸거나 만료됐을 때 새로 발급. 이전 코드는 바로 못 쓰게 됨.
+     * 가입한 직원 409 (비밀번호 초기화 사용), 퇴직자 409, 관리자 계정은 경영진만 403
+     */
+    @Transactional
+    public InviteResponse reissueInvite(SessionUser actor, String employeeId) {
+        EmployeeLock target = mapper.lockForUpdate(employeeId);
+        if (target == null) throw MeService.notFound();
+        if (target.hasAccount()) throw conflict("SER-002", "이미 가입한 직원입니다. 비밀번호를 잊었다면 비밀번호 초기화를 사용하세요.");
+        if (CodeValues.RETIRED.equals(target.employmentStatus())) throw conflict("SER-001", "퇴직 처리된 직원에게는 초대 코드를 발급할 수 없습니다.");
+        requireManagerForPrivileged(actor, target, "관리자 권한이 있는 계정의 초대 코드는 경영진만 발급할 수 있습니다.");
+        String code = InviteCode.generate();
+        LocalDate expiresAt = inviteExpiry();
+        mapper.updateInvite(employeeId, InviteCode.hash(code), expiresAt);
+        return new InviteResponse(employeeId, code, expiresAt);
+    }
+
+    private LocalDate inviteExpiry() {
+        return LocalDate.now(clock).plusDays(InviteCode.VALID_DAYS);
     }
 
     /** A-20. 잘못 등록한 직원 취소. 아직 가입하지 않은 직원만 (가입한 직원은 퇴직 처리, DAR-018) */
     @Transactional
-    public void cancelRegistration(String employeeId) {
+    public void cancelRegistration(SessionUser actor, String employeeId) {
         EmployeeLock current = mapper.lockForUpdate(employeeId);
         if (current == null) throw MeService.notFound();
+        requireManagerForPrivileged(actor, current, "관리자 권한이 있는 직원의 등록은 경영진만 취소할 수 있습니다.");
         if (current.hasAccount()) {
             throw conflict("DAR-018", "이미 가입한 직원은 등록을 취소할 수 없습니다. 퇴직 처리하세요.");
         }
@@ -117,9 +146,13 @@ public class EmployeeAdminService {
      *  - 입사일자: 기존 경력 종료일이 새 입사일자보다 앞이어야 함 409 DAR-003,
      *              새 입사일자보다 먼저 시작한 투입이 있으면 409 DAR-005 (B #4)
      *  - 주민번호: 재암호화 + 해시 중복 확인 409 DAR-002
+     *  - 본인 인사정보는 바꿀 수 없음 409 (본인 기술등급·입사일을 스스로 고치지 못하게)
      */
     @Transactional
-    public void updateHr(String employeeId, HrUpdateRequest request) {
+    public void updateHr(SessionUser actor, String employeeId, HrUpdateRequest request) {
+        if (Objects.equals(actor.employeeId(), employeeId)) {
+            throw conflict("SER-005", "본인의 인사정보는 직접 변경할 수 없습니다. 다른 인사 담당자에게 요청하세요.");
+        }
         HrUpdateRequest req = request.checked();
         EmployeeLock current = mapper.lockForUpdate(employeeId);
         if (current == null) throw MeService.notFound();
@@ -152,17 +185,15 @@ public class EmployeeAdminService {
     }
 
     /**
-     * A-16. 본인 권한은 바꿀 수 없음 (실수로 자기 권한을 내리면 되돌릴 사람이 없어질 수 있음).
-     * 경영진 권한 부여·회수는 경영진만, 인사관리 권한은 경영관리 직군에게만.
+     * A-16. 경영진만 (컨트롤러 @ManagerOnly, 서비스에서도 한 번 더 확인).
+     * 본인 권한은 바꿀 수 없음 (실수로 자기 권한을 내리면 되돌릴 사람이 없어질 수 있음), 인사관리 권한은 경영관리 직군에게만.
      */
     @Transactional
     public void updateAuthLevel(SessionUser actor, String employeeId, AuthLevelRequest req) {
+        if (!actor.isManager()) throw forbidden("권한 부여·회수는 경영진만 할 수 있습니다.");
         if (Objects.equals(actor.employeeId(), employeeId)) throw conflict("SER-005", "본인 권한은 변경할 수 없습니다.");
         EmployeeLock target = mapper.lockForUpdate(employeeId);
         if (target == null) throw MeService.notFound();
-        if (!actor.isManager() && (CodeValues.MANAGER.equals(target.authLevel()) || CodeValues.MANAGER.equals(req.authLevel()))) {
-            throw forbidden("경영진 권한은 경영진만 부여하거나 회수할 수 있습니다.");
-        }
         if (CodeValues.HR.equals(req.authLevel()) && !CodeValues.HR_JOB_GROUP.equals(target.jobGroup())) {
             throw conflict("SER-005", "인사관리 권한은 경영관리 직군에게만 줄 수 있습니다.");
         }
@@ -175,7 +206,7 @@ public class EmployeeAdminService {
         EmployeeLock target = mapper.lockForUpdate(employeeId);
         if (target == null) throw MeService.notFound();
         if (!target.hasAccount()) throw conflict("SER-002", "아직 회원가입하지 않은 직원입니다. 직원번호를 전달해 가입하게 하세요.");
-        requireManagerForExecutive(actor, target, "경영진의 비밀번호는 경영진만 초기화할 수 있습니다.");
+        requireManagerForPrivileged(actor, target, "인사관리·경영진 계정의 비밀번호는 경영진만 초기화할 수 있습니다.");
         String temp = PasswordPolicy.generateTemporary();
         mapper.updatePassword(employeeId, passwordEncoder.encode(temp));
         return new TempPasswordResponse(temp);
@@ -190,7 +221,7 @@ public class EmployeeAdminService {
         EmployeeLock current = mapper.lockForUpdate(employeeId);
         if (current == null) throw MeService.notFound();
         if (req.employmentStatus().equals(current.employmentStatus())) return;
-        requireManagerForExecutive(actor, current, "경영진의 재직 상태는 경영진만 바꿀 수 있습니다.");
+        requireManagerForPrivileged(actor, current, "인사관리·경영진 계정의 재직 상태는 경영진만 바꿀 수 있습니다.");
         if (CodeValues.RETIRED.equals(req.employmentStatus())) {
             if (Objects.equals(actor.employeeId(), employeeId)) throw conflict("SER-005", "본인을 퇴직 처리할 수 없습니다.");
             if (assignmentRules.hasOpenAssignment(employeeId)) {
@@ -200,8 +231,9 @@ public class EmployeeAdminService {
         mapper.updateStatus(employeeId, req.employmentStatus());
     }
 
-    private static void requireManagerForExecutive(SessionUser actor, EmployeeLock target, String message) {
-        if (!actor.isManager() && CodeValues.MANAGER.equals(target.authLevel())) throw forbidden(message);
+    /** 관리자 계정(인사관리·경영진)에 영향을 주는 작업은 경영진만 403 SER-005 */
+    private static void requireManagerForPrivileged(SessionUser actor, EmployeeLock target, String message) {
+        if (!actor.isManager() && !CodeValues.EMPLOYEE.equals(target.authLevel())) throw forbidden(message);
     }
 
     private static BusinessException conflict(String code, String message) {

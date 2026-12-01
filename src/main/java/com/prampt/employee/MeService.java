@@ -68,12 +68,13 @@ public class MeService {
         }
     }
 
-    /** A-12. 가지고 있지 않은 기술이면 404 */
+    /** A-12. 가지고 있지 않은 기술이면 404. 본인이 요청한 검토중 기술을 빼서 보유자가 없어지면 요청도 철회 */
     @Transactional
     public void removeSkill(String employeeId, long skillId) {
         if (mapper.deleteSkill(employeeId, skillId) == 0) {
             throw new BusinessException(ErrorCode.NOT_FOUND.name(), HttpStatus.NOT_FOUND, "보유한 기술이 아닙니다.");
         }
+        mapper.deleteWithdrawnRequest(employeeId, skillId);
     }
 
     static BusinessException notFound() {

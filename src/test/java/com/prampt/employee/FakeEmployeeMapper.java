@@ -11,8 +11,8 @@ import org.springframework.dao.DuplicateKeyException;
 public class FakeEmployeeMapper implements EmployeeMapper {
     public static class Emp {
         public String employeeId, loginId, password, name, rrnEncrypted, rrnHash, education, jobGroup,
-            authLevel = "일반직원", techGrade, status = "재직";
-        public LocalDate hireDate;
+            authLevel = "일반직원", techGrade, status = "재직", inviteCodeHash;
+        public LocalDate hireDate, inviteExpiresAt;
         public final Set<Long> skills = new TreeSet<>();
         public int updates;   // UpdatedAt 갱신 횟수 (A-공통6 확인용)
     }
@@ -42,7 +42,8 @@ public class FakeEmployeeMapper implements EmployeeMapper {
     }
 
     @Override public int insertRegistered(String employeeId, String employeeName, String rrnEncrypted, String rrnHash,
-                                          String finalEducation, LocalDate hireDate, String jobGroup, String techGrade) {
+                                          String finalEducation, LocalDate hireDate, String jobGroup, String techGrade,
+                                          String inviteCodeHash, LocalDate inviteExpiresAt) {
         if (employees.containsKey(employeeId)) throw new DuplicateKeyException("PK_EMPLOYEE");
         if (employees.values().stream().anyMatch(e -> rrnHash.equals(e.rrnHash))) {
             throw new DuplicateKeyException("insert failed", new java.sql.SQLException(
@@ -50,8 +51,14 @@ public class FakeEmployeeMapper implements EmployeeMapper {
         }
         Emp e = add(employeeId, null, null, jobGroup, "일반직원", "재직", hireDate);
         e.name = employeeName; e.rrnEncrypted = rrnEncrypted; e.rrnHash = rrnHash; e.education = finalEducation;
-        e.techGrade = techGrade;
+        e.techGrade = techGrade; e.inviteCodeHash = inviteCodeHash; e.inviteExpiresAt = inviteExpiresAt;
         return 1;
+    }
+
+    @Override public int updateInvite(String employeeId, String inviteCodeHash, LocalDate inviteExpiresAt) {
+        Emp e = employees.get(employeeId);
+        if (e == null || e.loginId != null) return 0;
+        return update(employeeId, x -> { x.inviteCodeHash = inviteCodeHash; x.inviteExpiresAt = inviteExpiresAt; });
     }
 
     @Override public int deleteUnregistered(String employeeId) {
@@ -66,14 +73,15 @@ public class FakeEmployeeMapper implements EmployeeMapper {
     @Override public SignupTarget findSignupTarget(String employeeId) {
         Emp e = employees.get(employeeId);
         return e == null ? null
-            : new SignupTarget(e.employeeId, e.name, e.rrnHash, e.hireDate, e.jobGroup, e.status, e.loginId != null);
+            : new SignupTarget(e.employeeId, e.name, e.inviteCodeHash, e.inviteExpiresAt, e.hireDate, e.jobGroup, e.status,
+                e.loginId != null);
     }
 
     @Override public int activateAccount(String employeeId, String loginId, String password) {
         Emp e = employees.get(employeeId);
         if (e == null || e.loginId != null || !"재직".equals(e.status)) return 0;
         if (existsLoginId(loginId)) throw new DuplicateKeyException("UQ_EMPLOYEE_LOGINID");
-        return update(employeeId, x -> { x.loginId = loginId; x.password = password; });
+        return update(employeeId, x -> { x.loginId = loginId; x.password = password; x.inviteCodeHash = null; x.inviteExpiresAt = null; });
     }
 
     @Override public LoginAccount findLoginAccount(String loginId) {
@@ -98,7 +106,7 @@ public class FakeEmployeeMapper implements EmployeeMapper {
 
     private EmployeeRow row(Emp e) {
         return new EmployeeRow(e.employeeId, e.loginId, e.name, e.rrnEncrypted, e.education, e.hireDate, e.jobGroup,
-            e.authLevel, e.techGrade, e.status, "퇴직".equals(e.status) ? null : totalCareerMonths);
+            e.authLevel, e.techGrade, e.status, "퇴직".equals(e.status) ? null : totalCareerMonths, e.inviteExpiresAt);
     }
 
     @Override public EmployeeRow findRow(String id, LocalDate today) {
@@ -160,4 +168,11 @@ public class FakeEmployeeMapper implements EmployeeMapper {
         return 1;
     }
     @Override public int deleteSkill(String id, long skillId) { return employees.get(id).skills.remove(skillId) ? 1 : 0; }
+    @Override public int deleteWithdrawnRequest(String id, long skillId) {
+        SkillItem skill = skillCatalog.get(skillId);
+        boolean unused = employees.values().stream().noneMatch(e -> e.skills.contains(skillId));
+        if (skill == null || !"검토중".equals(skill.status()) || !id.equals(skillRequestedBy.get(skillId)) || !unused) return 0;
+        skillCatalog.remove(skillId); skillRequestedBy.remove(skillId);
+        return 1;
+    }
 }

@@ -215,13 +215,14 @@ ORDER BY AuthLevel, EmployeeID;
 
 -- ------------------------------------------------------------
 -- C-3b. 사번만 발급되고 아직 회원가입하지 않은 직원
--- 예상: 20260010 정성우 1명
+-- 예상: 20260010 정성우 1명 (초대 코드 만료일 2026-12-31)
 -- ------------------------------------------------------------
 SELECT
     EmployeeID,
     EmployeeName,
     HireDate,
-    JobGroup
+    JobGroup,
+    InviteExpiresAt
 FROM Employee
 WHERE LoginID IS NULL
 ORDER BY EmployeeID;
@@ -766,6 +767,16 @@ BEGIN
         'CK_IdCounter_LastNo'
     );
 
+    -- 가입한 직원(20150005)에게는 초대 코드가 남을 수 없음 (가입할 때 지움)
+    expect_violation(
+        'H-14',
+        q'[UPDATE Employee
+           SET InviteCodeHash = 'x', InviteExpiresAt = DATE '2026-12-31'
+           WHERE EmployeeID = '20150005']',
+        -2290,
+        'CK_Employee_Invite'
+    );
+
     IF v_failures > 0 THEN
         RAISE_APPLICATION_ERROR(
             -20001,
@@ -773,7 +784,7 @@ BEGIN
         );
     END IF;
 
-    DBMS_OUTPUT.PUT_LINE('제약조건 테스트 13건이 모두 통과했습니다.');
+    DBMS_OUTPUT.PUT_LINE('제약조건 테스트 14건이 모두 통과했습니다.');
 END;
 /
 

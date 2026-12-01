@@ -129,6 +129,11 @@ class CModuleIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM EmployeeSkill WHERE SkillID=?", Integer.class, spring)).isEqualTo(2);
         // 보유자가 있는 승인 기술은 삭제하지 않음
         mvc.perform(delete("/api/skills/" + spring).session(hr())).andExpect(status().isConflict());
+        // 승인된 기술끼리는 병합하지 않음 (공용 목록 보호)
+        long java = jdbc.queryForObject("SELECT SkillID FROM Skill WHERE SkillName='Java'", Long.class);
+        mvc.perform(post("/api/skills/" + java + "/merge").session(hr()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"targetSkillId\":" + spring + "}"))
+            .andExpect(status().isConflict());
     }
 
     @Test void pendingRequestsPerEmployeeAreLimited() throws Exception {

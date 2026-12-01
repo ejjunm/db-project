@@ -12,20 +12,32 @@
 
   <!-- A-19 직원 등록 (인사). 직원번호는 EmployeeIdService가 같은 트랜잭션에서 채번.
        LoginID·Password는 NULL(회원가입 전, CK_Employee_Account), 권한=일반직원, 재직 여부=재직.
-       같은 사람을 두 번 등록하면 UQ_Employee_RRNHash로 막음 -->
+       같은 사람을 두 번 등록하면 UQ_Employee_RRNHash로 막음. 회원가입용 초대 코드는 해시만 저장 -->
   <insert id="insertRegistered">
     INSERT INTO Employee (
         EmployeeID, LoginID, Password, EmployeeName,
         RRN_Encrypted, RRN_Hash,
         FinalEducation, HireDate, JobGroup,
-        AuthLevel, TechGrade, EmploymentStatus
+        AuthLevel, TechGrade, EmploymentStatus,
+        InviteCodeHash, InviteExpiresAt
     ) VALUES (
         #{employeeId}, NULL, NULL, #{employeeName},
         #{rrnEncrypted}, #{rrnHash},
         #{finalEducation}, #{hireDate}, #{jobGroup},
-        '일반직원', #{techGrade,jdbcType=VARCHAR}, '재직'
+        '일반직원', #{techGrade,jdbcType=VARCHAR}, '재직',
+        #{inviteCodeHash}, #{inviteExpiresAt}
     )
   </insert>
+
+  <!-- A-21 초대 코드 재발급. 새 해시로 덮어써서 이전 코드는 바로 못 씀. 가입 전 직원만 (0행이면 그사이 가입함) -->
+  <update id="updateInvite">
+    UPDATE Employee
+       SET InviteCodeHash  = #{inviteCodeHash},
+           InviteExpiresAt = #{inviteExpiresAt},
+           UpdatedAt       = SYSDATE
+     WHERE EmployeeID = #{employeeId}
+       AND LoginID IS NULL
+  </update>
 
   <!-- A-20 잘못 등록한 직원 취소. 가입한 직원은 지우지 않고 퇴직 처리 (DAR-018).
        경력·투입 등 연결된 데이터가 있으면 FK 위반(409) -->
@@ -35,21 +47,24 @@
        AND LoginID IS NULL
   </delete>
 
-  <!-- A-01 본인 확인. 이름·주민번호 해시 비교는 서비스에서 (어느 쪽이 틀렸는지 알려 주지 않기 위해) -->
+  <!-- A-01 본인 확인. 이름·초대 코드 비교는 서비스에서 (어느 쪽이 틀렸는지 알려 주지 않기 위해) -->
   <select id="findSignupTarget" resultType="com.prampt.employee.dto.SignupTarget">
-    SELECT EmployeeID, EmployeeName, RRN_Hash AS RrnHash, HireDate, JobGroup, EmploymentStatus,
+    SELECT EmployeeID, EmployeeName, InviteCodeHash, InviteExpiresAt, HireDate, JobGroup, EmploymentStatus,
            CASE WHEN LoginID IS NULL THEN 0 ELSE 1 END AS HasAccount
       FROM Employee
      WHERE EmployeeID = #{employeeId}
   </select>
 
   <!-- A-01 계정 연결. 조건부 UPDATE 한 문장으로 "계정 없음 확인 + 저장"을 원자적으로 처리:
-       동시에 두 번 가입해도 한쪽만 1행, 다른 쪽은 0행. 이메일 중복은 UQ_Employee_LoginID -->
+       동시에 두 번 가입해도 한쪽만 1행, 다른 쪽은 0행. 이메일 중복은 UQ_Employee_LoginID.
+       초대 코드는 한 번 쓰면 지움 (CK_Employee_Invite) -->
   <update id="activateAccount">
     UPDATE Employee
-       SET LoginID   = #{loginId},
-           Password  = #{password},
-           UpdatedAt = SYSDATE
+       SET LoginID         = #{loginId},
+           Password        = #{password},
+           InviteCodeHash  = NULL,
+           InviteExpiresAt = NULL,
+           UpdatedAt       = SYSDATE
      WHERE EmployeeID = #{employeeId}
        AND LoginID IS NULL
        AND EmploymentStatus = '재직'
@@ -115,7 +130,8 @@
     e.AuthLevel,
     e.TechGrade,
     e.EmploymentStatus,
-    <include refid="totalCareerMonths"/> AS TotalCareerMonths
+    <include refid="totalCareerMonths"/> AS TotalCareerMonths,
+    e.InviteExpiresAt
   </sql>
 
   <!-- A-05 내 정보, A-14 직원 상세 -->
@@ -241,5 +257,14 @@
     DELETE FROM EmployeeSkill
      WHERE EmployeeID = #{employeeId}
        AND SkillID    = #{skillId}
+  </delete>
+
+  <!-- 본인이 요청한 검토중 기술을 본인이 빼서 아무도 갖고 있지 않으면 요청도 철회 (검토 목록·요청 한도에 남지 않게) -->
+  <delete id="deleteWithdrawnRequest">
+    DELETE FROM Skill s
+     WHERE s.SkillID     = #{skillId}
+       AND s.Status      = '검토중'
+       AND s.RequestedBy = #{employeeId}
+       AND NOT EXISTS (SELECT 1 FROM EmployeeSkill es WHERE es.SkillID = s.SkillID)
   </delete>
 </mapper>

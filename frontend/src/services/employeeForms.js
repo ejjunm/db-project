@@ -14,21 +14,31 @@ export function skillNameError(value) {
 export const sameSkillName = (a, b) => a.replace(/ /g, '').toUpperCase() === b.replace(/ /g, '').toUpperCase()
 
 // What the signed-in HR/executive may do to one employee. Mirrors EmployeeAdminService:
-// HR cannot change an executive's role, password or employment status (prevents taking over an executive account).
+// - only executives grant or revoke roles
+// - HR cannot reset the password, change the employment status or cancel the registration of a privileged
+//   account (HR or executive), so nobody can take over a colleague's or an executive's account
+// - nobody edits their own HR record, role or employment status
 export function managementLimits(actor, target) {
   const self = actor.employeeId === target.employeeId
-  const lockedExecutive = target.authLevel === '경영진' && actor.authLevel !== '경영진'
-  const options = ['일반직원', ...(target.jobGroup === '경영관리' ? ['인사관리'] : []), ...(actor.authLevel === '경영진' ? ['경영진'] : [])]
+  const executive = actor.authLevel === '경영진'
+  const lockedAccount = target.authLevel !== '일반직원' && !executive
+  const hasAccount = Boolean(target.loginId)
+  const options = ['일반직원', ...(target.jobGroup === '경영관리' ? ['인사관리'] : []), '경영진']
   return {
     self,
-    lockedExecutive,
-    hasAccount: Boolean(target.loginId),
-    resetPassword: !lockedExecutive && Boolean(target.loginId),
-    changeStatus: !self && !lockedExecutive,
-    changeAuth: !self && !lockedExecutive,
-    authOptions: options.includes(target.authLevel) ? options : [...options, target.authLevel],
+    lockedAccount,
+    hasAccount,
+    resetPassword: !lockedAccount && hasAccount,
+    reissueInvite: !lockedAccount && !hasAccount && target.employmentStatus === '재직',
+    changeStatus: !self && !lockedAccount,
+    changeAuth: executive && !self,
+    editHr: !self,
+    authOptions: executive && !options.includes(target.authLevel) ? [...options, target.authLevel] : executive ? options : [target.authLevel],
   }
 }
+
+// Invite codes are typed as read out by HR: case, spaces and the hyphen do not matter.
+export const inviteCodeValue = (value) => (value || '').replace(/[\s-]/g, '').toUpperCase()
 
 // Client-side check before HR registers a new hire; the server re-validates everything.
 export function registerError(form, today) {

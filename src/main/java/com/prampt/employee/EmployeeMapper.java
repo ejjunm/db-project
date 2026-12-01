@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Param;
 /** Employee 테이블 (쓰기 담당 A). SQL은 resources/mapper/employee/EmployeeMapper.xml */
 @Mapper
 public interface EmployeeMapper {
-    // A-19 직원 등록 (인사가 사번 발급, 계정은 아직 없음)
+    // A-19 직원 등록 (인사가 사번·초대 코드 발급, 계정은 아직 없음)
     int insertRegistered(@Param("employeeId") String employeeId,
                          @Param("employeeName") String employeeName,
                          @Param("rrnEncrypted") String rrnEncrypted,
@@ -18,7 +18,12 @@ public interface EmployeeMapper {
                          @Param("finalEducation") String finalEducation,
                          @Param("hireDate") LocalDate hireDate,
                          @Param("jobGroup") String jobGroup,
-                         @Param("techGrade") String techGrade);
+                         @Param("techGrade") String techGrade,
+                         @Param("inviteCodeHash") String inviteCodeHash,
+                         @Param("inviteExpiresAt") LocalDate inviteExpiresAt);
+    // A-21 초대 코드 재발급 (가입 전 직원만). 바뀐 행 수
+    int updateInvite(@Param("employeeId") String employeeId, @Param("inviteCodeHash") String inviteCodeHash,
+                     @Param("inviteExpiresAt") LocalDate inviteExpiresAt);
     // A-20 등록 취소 (계정 미생성 직원만). 지운 행 수
     int deleteUnregistered(@Param("employeeId") String employeeId);
 
@@ -57,4 +62,6 @@ public interface EmployeeMapper {
     // 보유 기술 (A-11, A-12)
     int insertSkill(@Param("employeeId") String employeeId, @Param("skillId") long skillId);
     int deleteSkill(@Param("employeeId") String employeeId, @Param("skillId") long skillId);
+    /** 본인이 요청한 검토중 기술을 아무도 갖고 있지 않으면 삭제 (요청 철회) */
+    int deleteWithdrawnRequest(@Param("employeeId") String employeeId, @Param("skillId") long skillId);
 }

@@ -21,6 +21,7 @@
   같은 난수 시드를 쓰므로 명단·투입·평가는 매번 같게 나오고, bcrypt 해시만 실행할 때마다 달라진다.
 """
 import csv
+import hashlib
 import random
 import sys
 from collections import defaultdict
@@ -37,6 +38,8 @@ DEMO_DAY = date(2026, 12, 10)    # 최종 시연일
 FREEZE = (date(2026, 11, 24), date(2026, 12, 10))  # 이 사이에는 시작·종료일을 두지 않는다
 EARLY_START = date(2026, 11, 23)  # 시연 기간에 시작할 투입은 가능하면 기준일 전 월요일로 당긴다
 PLAN_HORIZON = date(2027, 1, 31)  # 수행 중 프로젝트는 이 날까지 시작하는 투입만 미리 등록돼 있다고 본다
+INVITE_CODE = "PRMT-7K2Q"         # 미가입 신입의 회원가입 초대 코드 (시연용으로 공개, 실제로는 개인 연락처로 전달)
+INVITE_EXPIRES = date(2026, 12, 31)
 
 rng = random.Random(20261210)
 
@@ -1365,7 +1368,7 @@ SET FEEDBACK OFF
 -- 기술등급은 경영진이 경력을 보고 부여 (대략 총 경력 4년 미만 초급 / 10년 미만 중급 / 19년 미만 고급 / 그 이상 특급, 석사 +2년·박사 +4년)
 -- 2026-11-02 입사한 신입 2명은 아직 등급 미부여
 -- 권한: 경영진(임원) / 인사관리(경영지원실 인사 담당) / 일반직원
--- 신입 정성우는 인사가 사번만 발급하고 아직 회원가입 전 (LoginID·Password NULL)
+-- 신입 정성우는 인사가 사번만 발급하고 아직 회원가입 전 (LoginID·Password NULL, 초대 코드 {INVITE_CODE} · {INVITE_EXPIRES}까지)
 -- ============================================================
 """)
     cols = ("EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, "
@@ -1376,8 +1379,14 @@ SET FEEDBACK OFF
                                       f"마지막 근무일 {e.retire}" if e.retire else None] if x)
         w(f"-- {e.name} ({memo})")
         login, pw = ("NULL", "NULL") if e.noaccount else (q(e.email), q(pw))
-        w(f"INSERT INTO Employee ({cols}) VALUES ({q(e.id)}, {login}, {pw}, {q(e.name)}, "
-          f"{q(enc)}, {q(hs)}, {q(e.edu)}, {dt(e.hire)}, {q(e.group)}, {q(e.auth)}, {q(e.grade)}, {q(e.status)});")
+        values = (f"{q(e.id)}, {login}, {pw}, {q(e.name)}, "
+                  f"{q(enc)}, {q(hs)}, {q(e.edu)}, {dt(e.hire)}, {q(e.group)}, {q(e.auth)}, {q(e.grade)}, {q(e.status)}")
+        if e.noaccount:
+            # 가입 전 직원은 인사가 발급한 초대 코드를 가짐 (원문 INVITE_CODE, 시연용으로 만료일을 넉넉히)
+            w(f"INSERT INTO Employee ({cols}, InviteCodeHash, InviteExpiresAt) VALUES ({values}, "
+              f"{q(hashlib.sha256(INVITE_CODE.replace('-', '').encode()).hexdigest())}, {dt(INVITE_EXPIRES)});")
+        else:
+            w(f"INSERT INTO Employee ({cols}) VALUES ({values});")
 
     w("""
 -- ============================================================

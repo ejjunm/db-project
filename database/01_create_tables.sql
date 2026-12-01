@@ -27,6 +27,9 @@ CREATE TABLE Employee (
     EmploymentStatus   VARCHAR2(10 CHAR)    DEFAULT '재직' NOT NULL,
     CreatedAt          DATE                 DEFAULT SYSDATE NOT NULL,
     UpdatedAt          DATE                 DEFAULT SYSDATE NOT NULL,
+    -- 회원가입용 1회용 초대 코드 (인사가 등록·재발급할 때 만듦). 원문은 저장하지 않고 SHA-256만, 가입하면 지움
+    InviteCodeHash     VARCHAR2(64 CHAR),
+    InviteExpiresAt    DATE,
 
     CONSTRAINT PK_Employee PRIMARY KEY (EmployeeID),
     CONSTRAINT UQ_Employee_LoginID UNIQUE (LoginID),
@@ -42,6 +45,11 @@ CREATE TABLE Employee (
     CONSTRAINT CK_Employee_Account
         CHECK ((LoginID IS NULL AND Password IS NULL)
             OR (LoginID IS NOT NULL AND Password IS NOT NULL)),
+
+    -- 초대 코드와 만료일은 함께 있고, 가입한 직원(계정 있음)에게는 남아 있지 않음
+    CONSTRAINT CK_Employee_Invite
+        CHECK ((InviteCodeHash IS NULL AND InviteExpiresAt IS NULL)
+            OR (InviteCodeHash IS NOT NULL AND InviteExpiresAt IS NOT NULL AND LoginID IS NULL)),
 
     CONSTRAINT CK_Employee_FinalEducation
         CHECK (FinalEducation IN ('고졸 이하', '전문학사', '학사', '석사', '박사')),

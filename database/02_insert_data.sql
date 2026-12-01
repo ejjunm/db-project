@@ -64,7 +64,7 @@ INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2026,
 -- 기술등급은 경영진이 경력을 보고 부여 (대략 총 경력 4년 미만 초급 / 10년 미만 중급 / 19년 미만 고급 / 그 이상 특급, 석사 +2년·박사 +4년)
 -- 2026-11-02 입사한 신입 2명은 아직 등급 미부여
 -- 권한: 경영진(임원) / 인사관리(경영지원실 인사 담당) / 일반직원
--- 신입 정성우는 인사가 사번만 발급하고 아직 회원가입 전 (LoginID·Password NULL)
+-- 신입 정성우는 인사가 사번만 발급하고 아직 회원가입 전 (LoginID·Password NULL, 초대 코드 PRMT-7K2Q · 2026-12-31까지)
 -- ============================================================
 
 -- 이상훈 (경영관리 / 대표이사)
@@ -282,7 +282,7 @@ INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted
 -- 박지안 (개발)
 INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20260009', 'parkjian@prampt.co.kr', '$2a$10$aRLLBi3yJ.CnrQgPWXWa0eA022wYQusBabeKDDlJO/nZE2WF4Z7T6', '박지안', '8Om5rJfzT5CDW/syRzMVf+EHRSUrPVtuKueS4b2Rxy13GfnQei1u20g=', '029a2db87b1259235f9c0375784a6efd1550cdc85f79f1a4f517a68e3e7dc6d0', '학사', DATE '2026-11-02', '개발', '일반직원', NULL, '재직');
 -- 정성우 (개발)
-INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20260010', NULL, NULL, '정성우', 'AlH1qlyEnE+gio7hwgQfsuCAdi0qOGlkGQkExCrQqjk627Lhd59H1YQ=', '2c70ede6350fb2ae78a6c61946b8860a6d199503a79149294bfd73a9314e68ba', '학사', DATE '2026-11-02', '개발', '일반직원', NULL, '재직');
+INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus, InviteCodeHash, InviteExpiresAt) VALUES ('20260010', NULL, NULL, '정성우', 'AlH1qlyEnE+gio7hwgQfsuCAdi0qOGlkGQkExCrQqjk627Lhd59H1YQ=', '2c70ede6350fb2ae78a6c61946b8860a6d199503a79149294bfd73a9314e68ba', '학사', DATE '2026-11-02', '개발', '일반직원', NULL, '재직', '3af45d2a0531c1fbe7b21de5484b1c67e9c0fc01a532cc09df2855e1f173d650', DATE '2026-12-31');
 
 -- ============================================================
 -- 3. Skill — 국내 SI 현장에서 쓰는 기술 + 비개발 직군 업무 기술 (승인)

@@ -4,10 +4,11 @@ import { BrandMark } from '../layouts/MainLayout'
 import { login, register, verifySignup } from '../services/auth'
 import { api, query } from '../services/api'
 import { passwordError } from '../services/domain'
+import { inviteCodeValue } from '../services/employeeForms'
 
 const TITLES = {
   login: ['SIGN IN', '로그인', '사내 계정(이메일)으로 로그인해 주세요.'],
-  register: ['SIGN UP', '회원가입', '인사 담당자에게 받은 직원번호로 본인 확인을 한 뒤 계정을 만듭니다.'],
+  register: ['SIGN UP', '회원가입', '인사 담당자에게 받은 직원번호와 초대 코드로 본인 확인을 한 뒤 계정을 만듭니다.'],
   'forgot-password': ['PASSWORD', '비밀번호 초기화 안내', '비밀번호는 인사 담당자가 초기화합니다.'],
 }
 
@@ -32,7 +33,7 @@ export default function AuthPage({ mode, onLogin }) {
   const [idStatus, setIdStatus] = useState(null)
   const [busy, setBusy] = useState(false)
   const [checking, setChecking] = useState(false)
-  // Sign-up step 1 result: the HR record the visitor proved to be (rrn kept only in memory for step 2).
+  // Sign-up step 1 result: the HR record the visitor proved to be (invite code kept only in memory for step 2).
   const [identity, setIdentity] = useState(null)
   const signup = mode === 'register'
   const forgot = mode === 'forgot-password'
@@ -51,13 +52,13 @@ export default function AuthPage({ mode, onLogin }) {
     if (busy) return
     setError(''); setNotice('')
     const form = Object.fromEntries(new FormData(event.currentTarget))
-    const body = { employeeId: form.employeeId.trim(), employeeName: form.employeeName.trim(), rrn: form.rrn.trim() }
+    const body = { employeeId: form.employeeId.trim(), employeeName: form.employeeName.trim(), inviteCode: inviteCodeValue(form.inviteCode) }
     if (!/^\d{8}$/.test(body.employeeId) || body.employeeId.endsWith('0000')) { setError('직원번호는 입사연도 4자리와 순번 4자리입니다. 인사 담당자에게 받은 번호를 확인해 주세요.'); return }
     if (!body.employeeName) { setError('이름을 입력해 주세요.'); return }
-    if (!/^\d{6}-?\d{7}$/.test(body.rrn)) { setError('주민등록번호는 숫자 13자리로 입력해 주세요.'); return }
+    if (!/^[A-Z0-9]{8}$/.test(body.inviteCode)) { setError('초대 코드는 영문·숫자 8자리입니다 (예: ABCD-2345). 인사 담당자에게 받은 코드를 확인해 주세요.'); return }
     setBusy(true)
     try {
-      setIdentity({ ...(await verifySignup(body)), rrn: body.rrn })
+      setIdentity({ ...(await verifySignup(body)), inviteCode: body.inviteCode })
     } catch (failure) { setError(failure.message) } finally { setBusy(false) }
   }
   async function submit(event) {
@@ -74,7 +75,7 @@ export default function AuthPage({ mode, onLogin }) {
     setBusy(true)
     try {
       if (signup) {
-        await register({ employeeId: identity.employeeId, employeeName: identity.employeeName, rrn: identity.rrn, loginId, password: form.password })
+        await register({ employeeId: identity.employeeId, employeeName: identity.employeeName, inviteCode: identity.inviteCode, loginId, password: form.password })
         navigate('/login', { replace: true, state: { registered: true, email: loginId } })
       } else {
         onLogin(await login(loginId, form.password))
@@ -93,8 +94,8 @@ export default function AuthPage({ mode, onLogin }) {
     <ol className="step-track" aria-label="가입 단계"><li className="current">본인 확인</li><li>계정 만들기</li></ol>
     <label className="field">직원번호<input name="employeeId" inputMode="numeric" pattern="[0-9]{8}" maxLength={8} placeholder="인사 담당자에게 받은 8자리" required autoFocus /></label>
     <label className="field">이름<input name="employeeName" autoComplete="name" required maxLength={50} /></label>
-    <label className="field">주민등록번호<input name="rrn" autoComplete="off" inputMode="numeric" pattern="[0-9]{6}-?[0-9]{7}" maxLength={14} placeholder="000000-0000000" required /></label>
-    <p className="help-text field-hint">인사 담당자가 입사 등록 때 입력한 정보와 같아야 합니다. 주민등록번호는 확인에만 쓰고 화면에 다시 표시하지 않습니다.</p>
+    <label className="field">초대 코드<input name="inviteCode" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={9} placeholder="ABCD-2345" required /></label>
+    <p className="help-text field-hint">초대 코드는 인사 담당자가 직원 등록 때 발급해 개인 연락처로 전달한 1회용 코드입니다. 발급일부터 14일간 쓸 수 있고, 잃어버렸거나 만료됐다면 인사 담당자에게 재발급을 요청해 주세요. 주민등록번호는 입력하지 않습니다.</p>
     <button className="primary-button">{busy ? '확인 중…' : '본인 확인'}</button>
   </fieldset></form>
   const accountForm = <form onSubmit={submit}><fieldset disabled={busy || checking}>
@@ -124,7 +125,7 @@ export default function AuthPage({ mode, onLogin }) {
               <button className="primary-button">{busy ? '처리 중…' : '로그인'}</button>
             </fieldset></form>}
         <p className="auth-switch">{signup || forgot ? <Link to="/login">로그인으로 돌아가기</Link> : <><span>계정이 없으신가요?</span><Link to="/register">회원가입</Link><span className="dot">·</span><Link to="/forgot-password">비밀번호 찾기</Link></>}</p>
-        {signup && !identity && <p className="auth-note">아직 직원번호가 없다면 인사 담당자에게 입사 등록을 요청해 주세요.</p>}
+        {signup && !identity && <p className="auth-note">아직 직원번호·초대 코드를 받지 못했다면 인사 담당자에게 입사 등록을 요청해 주세요.</p>}
       </div>
       <footer className="auth-footer">© 2026 ㈜프람트솔루션 · 사내 업무 시스템</footer>
     </main>

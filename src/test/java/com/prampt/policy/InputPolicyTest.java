@@ -60,24 +60,23 @@ class InputPolicyTest {
         expect("DAR-003", HttpStatus.CONFLICT, () -> CareerPolicy.validateNewHireDate(LocalDate.parse("2019-12-31"), mine));
     }
 
-    private static SignupRequest signup(String email, String pw, String id, String rrn) {
-        return new SignupRequest(id, " 김철수 ", rrn, email, pw);
+    private static SignupRequest signup(String email, String pw, String id, String code) {
+        return new SignupRequest(id, " 김철수 ", code, email, pw);
     }
 
     @Test void signupCheckedNormalizes() {
-        SignupRequest r = signup(" Kim@Prampt.co.kr ", "Abcd123!", " 20260001 ", "900101-1234567");
+        SignupRequest r = signup(" Kim@Prampt.co.kr ", "Abcd123!", " 20260001 ", " prmt-7k2q ");
         assertEquals("kim@prampt.co.kr", r.checkedLoginId());
         SignupVerifyRequest id = r.identity().checked();
-        assertEquals("9001011234567", id.rrn());
+        assertEquals("PRMT7K2Q", id.inviteCode());
         assertEquals("김철수", id.employeeName());
         assertEquals("20260001", id.employeeId());
     }
 
     @Test void signupCheckedRejects() {
-        expect("DAR-001", HttpStatus.BAD_REQUEST, () -> signup("kim", "Abcd123!", "20260001", "9001011234567").checkedLoginId());
-        expect("SER-002", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "abcd1234", "20260001", "9001011234567").checkedLoginId());
-        expect("DAR-002", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "Abcd123!", "20260001", "900101-123").identity().checked());
-        expect("SFR-001-03", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "Abcd123!", "2026001", "9001011234567").identity().checked());
+        expect("DAR-001", HttpStatus.BAD_REQUEST, () -> signup("kim", "Abcd123!", "20260001", "PRMT-7K2Q").checkedLoginId());
+        expect("SER-002", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "abcd1234", "20260001", "PRMT-7K2Q").checkedLoginId());
+        expect("SFR-001-03", HttpStatus.BAD_REQUEST, () -> signup("k@a.com", "Abcd123!", "2026001", "PRMT-7K2Q").identity().checked());
     }
 
     @Test void codeValuesMatchDbDefinition() {

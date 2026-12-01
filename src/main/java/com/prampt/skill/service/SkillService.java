@@ -96,7 +96,8 @@ public class SkillService {
     public int merge(long sourceId, MergeInput input) {
         long targetId = input.targetSkillId();
         if (sourceId == targetId) throw conflict("같은 기술끼리는 병합할 수 없습니다.");
-        require(sourceId);
+        // 승인된 기술끼리 합치면 공용 목록이 바뀌므로 막음 (검토중 요청을 기존 기술로 합치는 용도)
+        if (!require(sourceId).pending()) throw conflict("검토중인 기술 요청만 병합할 수 있습니다.");
         SkillRow target = mapper.lock(targetId);
         if (target == null) throw new BusinessException(ErrorCode.NOT_FOUND);
         if (target.pending()) throw conflict("승인된 기술로만 병합할 수 있습니다. 대상 기술을 먼저 승인하세요.");
