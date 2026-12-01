@@ -87,8 +87,8 @@ function EmployeeEditor({ employeeId, user, permissions, onChanged }) {
           </form>
           <form className="editor-section" key={e.authLevel} onSubmit={(event) => { event.preventDefault(); const next = new FormData(event.currentTarget).get('authLevel'); if (window.confirm(`이 직원의 권한을 ${authLabel(next)}(으)로 변경하시겠습니까?`)) change('auth-level', { authLevel: next }, '권한을 변경했습니다.') }}><h3>권한</h3>
             <fieldset disabled={busy || !limits.changeAuth}>
-              <label className="field">권한<select name="authLevel" defaultValue={e.authLevel} onChange={(event) => setAuthLevel(event.target.value)}>{limits.authOptions.map((level) => <option key={level} value={level}>{authLabel(level)}</option>)}</select></label>
-              <p className="help-text">{AUTH_HELP[authLevel || e.authLevel]}{user.authLevel === AUTH_LEVELS.MANAGER && e.jobGroup !== '경영관리' && ' 인사·경영관리 권한은 경영관리 직군에게만 줄 수 있습니다.'}</p>
+              <label className="field">권한<select name="authLevel" defaultValue={e.authLevel} onChange={(event) => setAuthLevel(event.target.value)}>{limits.authOptions.map((level) => <option key={level} value={level}>{authLabel(level)}</option>)}{limits.hrRoleBlocked && <option value="인사관리" disabled>{authLabel('인사관리')} (경영관리 직군만)</option>}</select></label>
+              <p className="help-text">{AUTH_HELP[authLevel || e.authLevel]}{limits.hrRoleBlocked && ' 인사·경영관리 권한은 인사 업무를 맡는 경영관리 직군에게만 줄 수 있습니다. 이 직원에게 인사 업무를 맡기려면 먼저 왼쪽 인사정보에서 직군을 경영관리로 바꿔 주세요.'}</p>
               {user.authLevel === AUTH_LEVELS.MANAGER ? <div className="form-actions"><button className="button primary">권한 저장</button></div>
                 : <p className="form-message" role="status">권한 부여·회수는 경영진만 할 수 있습니다. 필요하면 경영진에게 요청해 주세요.</p>}
             </fieldset>

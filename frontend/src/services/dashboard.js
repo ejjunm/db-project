@@ -73,6 +73,17 @@ export function endingSoon(rows, today, days = 30) {
     .sort((a, b) => a.assignEndDate.localeCompare(b.assignEndDate) || a.employeeName.localeCompare(b.employeeName, 'ko'))
 }
 
+// Developers whose assignment ends within `days`, and which of them have nothing lined up after that window
+// (no assignment running past it) — the people an executive needs to place next. `upcoming` is every
+// assignment overlapping today..today+days (from the incentive report), so concurrent and follow-up work counts.
+export function releasingDevelopers(rows, upcoming, today, days = 30) {
+  const limit = addDays(today, days)
+  const ending = endingSoon(rows, today, days)
+  const continuing = new Set(upcoming.filter((row) => row.assignEndDate > limit).map((row) => row.employeeId))
+  const people = [...new Set(ending.map((row) => row.employeeId))]
+  return { ending, people, unplanned: people.filter((id) => !continuing.has(id)), continuing }
+}
+
 // Splits an employee's own history into current, upcoming and finished assignments.
 export function splitHistory(rows, today) {
   const byStart = (a, b) => b.assignStartDate.localeCompare(a.assignStartDate)

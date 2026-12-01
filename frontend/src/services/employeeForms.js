@@ -33,6 +33,8 @@ export function managementLimits(actor, target) {
     changeStatus: !self && !lockedAccount,
     changeAuth: executive && !self,
     editHr: !self,
+    // The HR role belongs to HR staff (management job group, CK_Employee_HrRole); executives see why it is unavailable.
+    hrRoleBlocked: executive && target.jobGroup !== '경영관리',
     authOptions: executive && !options.includes(target.authLevel) ? [...options, target.authLevel] : executive ? options : [target.authLevel],
   }
 }

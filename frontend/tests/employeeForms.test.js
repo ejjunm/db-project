@@ -38,6 +38,8 @@ test('only executives change roles; HR cannot touch privileged accounts; nobody 
   assert.equal(forHr.reissueInvite, true)
   assert.equal(managementLimits(hr, { ...developer, loginId: 'x@prampt.co.kr' }).resetPassword, true)
   assert.deepEqual(managementLimits(ceo, { ...developer, jobGroup: '경영관리' }).authOptions, ['일반직원', '인사관리', '경영진'])
+  assert.equal(managementLimits(ceo, { ...developer, jobGroup: '경영관리' }).hrRoleBlocked, false)
+  assert.equal(managementLimits(ceo, developer).hrRoleBlocked, true, 'shown as unavailable with the reason')
   assert.equal(managementLimits(ceo, peerHr).resetPassword, true)
   const own = managementLimits(hr, { ...peerHr, employeeId: hr.employeeId })
   assert.equal(own.changeStatus || own.editHr, false, 'own record is handled by someone else')

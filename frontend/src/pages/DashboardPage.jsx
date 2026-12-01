@@ -4,7 +4,8 @@ import RemoteState from '../components/RemoteState'
 import Icon from '../components/Icon'
 import { query } from '../services/api'
 import { AUTH_LEVELS, authLabel } from '../services/auth'
-import { activeDevelopers, addDays, daysBetween, endingSoon, headcount, idleDevelopers, periodProgress, projectStaffing, roleCounts, splitHistory, workforceSummary } from '../services/dashboard'
+import { activeDevelopers, addDays, daysBetween, headcount, idleDevelopers, periodProgress, projectStaffing, releasingDevelopers, roleCounts, splitHistory, workforceSummary } from '../services/dashboard'
+import { reportAssignments } from '../services/reporting'
 import { todaySeoul } from '../services/domain'
 
 const dDay = (today, date) => { const days = daysBetween(today, date); return days === 0 ? 'D-DAY' : `D-${days}` }
@@ -51,21 +52,39 @@ function WorkforcePanel({ summary, idle, showStaffing }) {
   </section>
 }
 
+// Executives can do all HR work too, so their dashboard also shows what is waiting on HR.
+function HrQueuePanel({ staff, requests, today }) {
+  const waiting = staff.filter((employee) => !employee.hasAccount)
+  const ungraded = staff.filter((employee) => employee.jobGroup === '개발' && !employee.techGrade && employee.hireDate <= today)
+  const items = [
+    ['가입 대기', `${waiting.length}명`, '/admin/employees/new'],
+    ['기술 요청 검토', `${requests.length}건`, '/admin/skills'],
+    ['기술등급 미부여 개발자', `${ungraded.length}명`, '/admin/permissions'],
+  ]
+  return <section className="panel side-panel"><h2>인사 처리 대기</h2>
+    <ul className="side-list">{items.map(([label, value, to]) => <li key={label}><div><strong><Link to={to}>{label}</Link></strong></div><em>{value}</em></li>)}</ul>
+  </section>
+}
+
 function ManagerDashboard({ user, today }) {
   const projects = useResource('/projects')
   const current = useResource(`/history/assignments${query({ date: today })}`)
   const staff = useResource(`/employees${query({ status: '재직' })}`)
+  // Assignments overlapping the next 30 days, to tell who moves on to another project and who will be waiting.
+  const upcoming = useResource(`/history/incentive${query({ from: today, to: addDays(today, 30) })}`)
+  const requests = useResource('/skills/requests')
   const header = <div className="page-header"><div><p className="eyebrow">OVERVIEW</p><h1>운영 현황</h1><p>{today} 기준 · {user.name}님, 수행 중인 프로젝트와 인력 투입 현황입니다.</p></div>
     <div className="header-actions"><Link className="button ghost" to="/admin/history?mode=date">날짜별 투입 조회</Link><Link className="button primary" to="/projects/new"><Icon name="plus" />새 프로젝트 등록</Link></div></div>
   return <section className="content-page">{header}
-    <RemoteState resource={projects}><RemoteState resource={current}><RemoteState resource={staff}>{projects.data && current.data && staff.data && (() => {
+    <RemoteState resource={projects}><RemoteState resource={current}><RemoteState resource={staff}><RemoteState resource={upcoming}>{projects.data && current.data && staff.data && upcoming.data && (() => {
       const rows = current.data
       const counts = projects.data.statusCounts
       const staffing = projectStaffing(projects.data.projects, rows)
       const active = activeDevelopers(staff.data.filter((employee) => employee.jobGroup === '개발'), today)
       const workforce = workforceSummary(staff.data, today, rows)
       const idle = idleDevelopers(active, rows)
-      const ending = endingSoon(rows, today)
+      const releasing = releasingDevelopers(rows, reportAssignments(upcoming.data), today)
+      const ending = releasing.ending
       const roles = roleCounts(rows)
       const maxRole = Math.max(1, ...roles.map((item) => item.count))
       const busy = headcount(rows)
@@ -75,7 +94,7 @@ function ManagerDashboard({ user, today }) {
           <div className="kpi"><span>수행 중 프로젝트</span><strong>{counts.IN_PROGRESS ?? 0}<small>개</small></strong><p>예정 {counts.PLANNED ?? 0} · 중단 {counts.SUSPENDED ?? 0} · 종료 {counts.COMPLETED ?? 0}</p></div>
           <div className="kpi"><span>현재 투입 인원</span><strong>{busy}<small>명</small></strong><p>재직 개발자 {active.length}명 중 {rate}%</p></div>
           <div className="kpi"><span>투입 대기 개발자</span><strong>{idle.length}<small>명</small></strong><p>오늘 투입되지 않은 재직 개발자</p></div>
-          <div className="kpi"><span>30일 내 종료 투입</span><strong>{ending.length}<small>건</small></strong><p>{addDays(today, 30)}까지 종료 예정</p></div>
+          <div className="kpi"><span>30일 내 투입 종료</span><strong>{releasing.people.length}<small>명</small></strong><p>그중 다음 투입 미정 {releasing.unplanned.length}명 · {addDays(today, 30)}까지</p></div>
         </section>
         <div className="section-heading"><h2>프로젝트별 투입 현황</h2><span>{staffing.length}개 프로젝트 · 오늘 투입 기준</span></div>
         <div className="dash-grid">
@@ -87,14 +106,16 @@ function ManagerDashboard({ user, today }) {
               <ul className="bar-list">{roles.map(({ role, count }) => <li key={role}><span>{role}</span><div className="bar"><span style={{ width: `${(count / maxRole) * 100}%` }} /></div><strong>{count}</strong></li>)}</ul>
             </section>
             <section className="panel side-panel"><h2>종료 예정 투입 <small>30일 이내</small></h2>
-              {ending.length ? <ul className="side-list">{ending.slice(0, 6).map((row) => <li key={row.assignmentId}><div><strong>{row.employeeName}</strong><span>{row.role} · {row.projectName}</span></div><em>{dDay(today, row.assignEndDate)}</em></li>)}</ul> : <p className="empty-line">30일 안에 끝나는 투입이 없습니다.</p>}
+              <p className="help-text">다음 투입이 정해지지 않은 개발자는 재배치를 검토해 주세요.</p>
+              {ending.length ? <ul className="side-list">{ending.slice(0, 6).map((row) => <li key={row.assignmentId}><div><strong>{row.employeeName}{!releasing.continuing.has(row.employeeId) && <span className="state-tag waiting">다음 투입 미정</span>}</strong><span>{row.role} · {row.projectName}</span></div><em>{dDay(today, row.assignEndDate)}</em></li>)}</ul> : <p className="empty-line">30일 안에 끝나는 투입이 없습니다.</p>}
               {ending.length > 6 && <p className="side-more">외 {ending.length - 6}건</p>}
             </section>
             <WorkforcePanel summary={workforce} idle={idle} showStaffing />
+            {requests.data && <HrQueuePanel staff={staff.data} requests={requests.data} today={today} />}
           </aside>
         </div>
       </>
-    })()}</RemoteState></RemoteState></RemoteState>
+    })()}</RemoteState></RemoteState></RemoteState></RemoteState>
   </section>
 }
 

@@ -8,7 +8,7 @@ import SearchSelect from '../components/SearchSelect'
 import { query } from '../services/api'
 import { todaySeoul } from '../services/domain'
 import { hasPermission, PERMISSIONS } from '../services/permissions'
-import { historyDateError } from '../services/reporting'
+import { historyDateError, projectCounts } from '../services/reporting'
 
 export default function HistoryManagementPage({ permissions }) {
   const [params, setParams] = useSearchParams()
@@ -21,8 +21,8 @@ export default function HistoryManagementPage({ permissions }) {
   const employees = useResource(mode === 'employee' ? '/employees' : null)
   // Whole-period incentive data has every employee's assignments; used only to order the picker.
   const totals = useResource(mode === 'employee' ? '/history/incentive' : null)
-  const projectCounts = Object.fromEntries((totals.data?.employees || []).map((e) => [e.employeeId, new Set(e.assignments.map((a) => a.projectId)).size]))
-  const count = (employee) => projectCounts[employee.employeeId] ?? 0
+  const counts = projectCounts(totals.data)
+  const count = (employee) => counts[employee.employeeId] ?? 0
   const ordered = employees.data && [...employees.data].sort((a, b) => count(b) - count(a) || a.employeeName.localeCompare(b.employeeName, 'ko'))
   const invalid = mode === 'date' ? historyDateError(date, todaySeoul())
     : employeeId && !/^\d{8}$/.test(employeeId) ? '직원번호는 8자리 숫자입니다.' : ''
