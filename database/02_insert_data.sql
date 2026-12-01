@@ -20,7 +20,7 @@
 --
 -- Password / RRN_Encrypted / RRN_Hash는 SeedCryptoTool로 생성했습니다 (가상 주민번호).
 -- 실행 시 백엔드와 같은 암호화 키를 사용해야 합니다.
--- 초기 비밀번호: 경영진 Manager123! / 그 외 Employee123!
+-- 초기 비밀번호: 경영진 Manager123! / 그 외(인사관리 포함) Employee123!
 -- ============================================================
 
 -- 예상하지 못한 SQL 오류가 발생하면 실행을 중단합니다.
@@ -31,7 +31,7 @@ SET SQLBLANKLINES ON
 SET FEEDBACK OFF
 
 -- ============================================================
--- 1. IdCounter — 연도별 마지막 프로젝트 번호
+-- 1. IdCounter — 연도별 마지막 프로젝트 번호·직원 번호
 -- ============================================================
 
 INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('프로젝트', 2024, 21);
@@ -39,11 +39,32 @@ INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('프로젝트',
 INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('프로젝트', 2026, 18);
 INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('프로젝트', 2027, 3);
 
+-- 직원번호 연도별 마지막 순번 (입사연도 기준). 인사가 직원을 등록하면 이 다음 번호를 발급
+-- 이관 전 퇴사자 몫으로 비어 있는 번호는 다시 쓰지 않음
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2011, 3);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2012, 4);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2013, 6);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2014, 7);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2015, 8);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2016, 9);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2017, 11);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2018, 11);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2019, 15);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2020, 13);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2021, 17);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2022, 15);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2023, 13);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2024, 14);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2025, 15);
+INSERT INTO IdCounter (CounterType, CounterYear, LastNo) VALUES ('직원', 2026, 10);
+
 -- ============================================================
 -- 2. Employee — 재직 100명 + 퇴직 8명
 -- 직원번호 = 입사연도 + 연도별 순번 (이관 전에 퇴사한 직원 몫으로 번호가 빈 곳이 있음)
 -- 기술등급은 경영진이 경력을 보고 부여 (대략 총 경력 4년 미만 초급 / 10년 미만 중급 / 19년 미만 고급 / 그 이상 특급, 석사 +2년·박사 +4년)
 -- 2026-11-02 입사한 신입 2명은 아직 등급 미부여
+-- 권한: 경영진(임원) / 인사관리(경영지원실 인사 담당) / 일반직원
+-- 신입 정성우는 인사가 사번만 발급하고 아직 회원가입 전 (LoginID·Password NULL)
 -- ============================================================
 
 -- 이상훈 (경영관리 / 대표이사)
@@ -85,7 +106,7 @@ INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted
 -- 신혜원 (개발 / 고급)
 INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20160003', 'shinhyewon@prampt.co.kr', '$2a$10$HQ0g5vftIGi8RmlIj/iisO6X2l4pczAMGIssA8DLOM7bA/vR3dQYm', '신혜원', 'lXjYFFY4bhhy9YxW5fwkeXiAts/vQ6K01/PZ2unF5yNAaKZnhlXeIiA=', '453f36e5ac9f94bd05cb3a5efcd204db409d0bfda3374cc580c5a50cc8ead5d3', '석사', DATE '2016-02-01', '개발', '일반직원', '고급', '재직');
 -- 한상우 (경영관리)
-INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20160004', 'hansangwoo@prampt.co.kr', '$2a$10$V4MbHPk5P9c58rQ.EHrUXOACHOWMywXMGODH3Aja6/ELJ3dPt1Dby', '한상우', '2qyjnmPFQASDCQ6rM8jh3wSyEqhzUBR5XZLOr2pclSmWtmCXwyLjEF4=', '4f73748bf0576b5d0bcc32e7705c4a7b5d5efb601820596a4f8cc0129a87cd1c', '학사', DATE '2016-02-01', '경영관리', '일반직원', NULL, '재직');
+INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20160004', 'hansangwoo@prampt.co.kr', '$2a$10$V4MbHPk5P9c58rQ.EHrUXOACHOWMywXMGODH3Aja6/ELJ3dPt1Dby', '한상우', '2qyjnmPFQASDCQ6rM8jh3wSyEqhzUBR5XZLOr2pclSmWtmCXwyLjEF4=', '4f73748bf0576b5d0bcc32e7705c4a7b5d5efb601820596a4f8cc0129a87cd1c', '학사', DATE '2016-02-01', '경영관리', '인사관리', NULL, '재직');
 -- 윤상철 (개발 / 특급)
 INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20160005', 'yoonsangchul@prampt.co.kr', '$2a$10$ZkfdXq6Xo4qmt4iPEDDvY.QmCQ4gxMJQTZ7oY13rDS3qWG1IyiyOm', '윤상철', 'mqRhzr4QboYVG4C5CrjzSPZVXcTHa5Apc8rGFdUHhMJh43Wowl7DvEs=', 'c41b8ebb76f2f6d25ea29002df2eb7736c0dc236450b592a3466cc021e61d8be', '전문학사', DATE '2016-03-02', '개발', '일반직원', '특급', '재직');
 -- 이승현 (개발 / 고급)
@@ -155,7 +176,7 @@ INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted
 -- 황준기 (개발 / 고급)
 INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20200006', 'hwangjunki@prampt.co.kr', '$2a$10$9UDQVIY/bbSYkmLzqvtNPOh9P0MtsKNvJmXAVizZ6S6ZsWm0Ci/Hy', '황준기', 'NlLrn5lpcnVqYKva/GMzbavrShqYgBAbmWTR0cOLzr1oyKzjPanQ3Xw=', '0ab13f89d29ac7b6759b0bb347fa65c45ed00e15471ac3693aa71333562fd50f', '학사', DATE '2020-02-03', '개발', '일반직원', '고급', '재직');
 -- 문수연 (경영관리)
-INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20200007', 'moonsooyeon@prampt.co.kr', '$2a$10$XFQqoPwkoyNbAABMWMWX0ukXXFUPZVI8.kCoX7yBZu5Q3LdFfYQSS', '문수연', 'ybNOOzSdmKnL98YuQsFs2VvdUh5j6Lcus/QpkuKRqllDnTeIrZWiNDI=', '88f6f0a901a39147eb4e0aa006582d6bdfbe3220eb542c5d5cd7e84391001a9b', '학사', DATE '2020-03-02', '경영관리', '일반직원', NULL, '재직');
+INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20200007', 'moonsooyeon@prampt.co.kr', '$2a$10$XFQqoPwkoyNbAABMWMWX0ukXXFUPZVI8.kCoX7yBZu5Q3LdFfYQSS', '문수연', 'ybNOOzSdmKnL98YuQsFs2VvdUh5j6Lcus/QpkuKRqllDnTeIrZWiNDI=', '88f6f0a901a39147eb4e0aa006582d6bdfbe3220eb542c5d5cd7e84391001a9b', '학사', DATE '2020-03-02', '경영관리', '인사관리', NULL, '재직');
 -- 송지혜 (개발 / 중급)
 INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20200009', 'songjihye@prampt.co.kr', '$2a$10$x9UJ/kd.l3qA10TUTdFHHu4Qb..CH8U6GJo2WoBENoRk.6X4ZCHsS', '송지혜', 'Yc+l7E3aQSLOJOdISOD75S3saPiOPFi5ia6AxCJrfKE853fyfCUI0MQ=', '4bb207047068e7f271bdfa05c77b4b6628f2ef6789eec3fdf075a12336cc0ee2', '석사', DATE '2020-03-02', '개발', '일반직원', '중급', '재직');
 -- 조예진 (개발 / 중급)
@@ -261,10 +282,11 @@ INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted
 -- 박지안 (개발)
 INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20260009', 'parkjian@prampt.co.kr', '$2a$10$aRLLBi3yJ.CnrQgPWXWa0eA022wYQusBabeKDDlJO/nZE2WF4Z7T6', '박지안', '8Om5rJfzT5CDW/syRzMVf+EHRSUrPVtuKueS4b2Rxy13GfnQei1u20g=', '029a2db87b1259235f9c0375784a6efd1550cdc85f79f1a4f517a68e3e7dc6d0', '학사', DATE '2026-11-02', '개발', '일반직원', NULL, '재직');
 -- 정성우 (개발)
-INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20260010', 'jungsungwoo@prampt.co.kr', '$2a$10$oXHhfmowQtjXD9MT2TnsM.GjWieMVBm.nNVdQyarcrlCrw8GMvq5C', '정성우', 'AlH1qlyEnE+gio7hwgQfsuCAdi0qOGlkGQkExCrQqjk627Lhd59H1YQ=', '2c70ede6350fb2ae78a6c61946b8860a6d199503a79149294bfd73a9314e68ba', '학사', DATE '2026-11-02', '개발', '일반직원', NULL, '재직');
+INSERT INTO Employee (EmployeeID, LoginID, Password, EmployeeName, RRN_Encrypted, RRN_Hash, FinalEducation, HireDate, JobGroup, AuthLevel, TechGrade, EmploymentStatus) VALUES ('20260010', NULL, NULL, '정성우', 'AlH1qlyEnE+gio7hwgQfsuCAdi0qOGlkGQkExCrQqjk627Lhd59H1YQ=', '2c70ede6350fb2ae78a6c61946b8860a6d199503a79149294bfd73a9314e68ba', '학사', DATE '2026-11-02', '개발', '일반직원', NULL, '재직');
 
 -- ============================================================
--- 3. Skill — 국내 SI 현장에서 쓰는 기술 목록
+-- 3. Skill — 국내 SI 현장에서 쓰는 기술 + 비개발 직군 업무 기술 (승인)
+-- 끝의 검토중 기술은 직원이 직접 요청해 인사 검토를 기다리는 것 (요청자 본인 프로필에만 보임)
 -- ============================================================
 
 INSERT INTO Skill (SkillName, Category) VALUES ('Java', '언어');
@@ -307,6 +329,47 @@ INSERT INTO Skill (SkillName, Category) VALUES ('요구사항 분석', '기타')
 INSERT INTO Skill (SkillName, Category) VALUES ('데이터 모델링', '기타');
 INSERT INTO Skill (SkillName, Category) VALUES ('UI/UX 설계', '기타');
 INSERT INTO Skill (SkillName, Category) VALUES ('시큐어코딩', '기타');
+INSERT INTO Skill (SkillName, Category) VALUES ('Photoshop', '디자인·편집');
+INSERT INTO Skill (SkillName, Category) VALUES ('Illustrator', '디자인·편집');
+INSERT INTO Skill (SkillName, Category) VALUES ('Premiere Pro', '디자인·편집');
+INSERT INTO Skill (SkillName, Category) VALUES ('After Effects', '디자인·편집');
+INSERT INTO Skill (SkillName, Category) VALUES ('Figma', '디자인·편집');
+INSERT INTO Skill (SkillName, Category) VALUES ('Canva', '디자인·편집');
+INSERT INTO Skill (SkillName, Category) VALUES ('InDesign', '디자인·편집');
+INSERT INTO Skill (SkillName, Category) VALUES ('Google Analytics 4', '마케팅');
+INSERT INTO Skill (SkillName, Category) VALUES ('Google Ads', '마케팅');
+INSERT INTO Skill (SkillName, Category) VALUES ('Meta 광고', '마케팅');
+INSERT INTO Skill (SkillName, Category) VALUES ('네이버 검색광고', '마케팅');
+INSERT INTO Skill (SkillName, Category) VALUES ('SEO', '마케팅');
+INSERT INTO Skill (SkillName, Category) VALUES ('HubSpot', '마케팅');
+INSERT INTO Skill (SkillName, Category) VALUES ('콘텐츠 기획', '마케팅');
+INSERT INTO Skill (SkillName, Category) VALUES ('제안서 작성', '마케팅');
+INSERT INTO Skill (SkillName, Category) VALUES ('공공 입찰 대응', '마케팅');
+INSERT INTO Skill (SkillName, Category) VALUES ('고객 관계 관리(CRM)', '마케팅');
+INSERT INTO Skill (SkillName, Category) VALUES ('R', '연구·분석');
+INSERT INTO Skill (SkillName, Category) VALUES ('MATLAB', '연구·분석');
+INSERT INTO Skill (SkillName, Category) VALUES ('SPSS', '연구·분석');
+INSERT INTO Skill (SkillName, Category) VALUES ('TensorFlow', '연구·분석');
+INSERT INTO Skill (SkillName, Category) VALUES ('통계 분석', '연구·분석');
+INSERT INTO Skill (SkillName, Category) VALUES ('LaTeX', '연구·분석');
+INSERT INTO Skill (SkillName, Category) VALUES ('특허 명세서 작성', '연구·분석');
+INSERT INTO Skill (SkillName, Category) VALUES ('정부 R&D 과제 관리', '연구·분석');
+INSERT INTO Skill (SkillName, Category) VALUES ('Excel 고급', '경영지원');
+INSERT INTO Skill (SkillName, Category) VALUES ('더존 iCUBE', '경영지원');
+INSERT INTO Skill (SkillName, Category) VALUES ('SAP', '경영지원');
+INSERT INTO Skill (SkillName, Category) VALUES ('Power BI', '경영지원');
+INSERT INTO Skill (SkillName, Category) VALUES ('Tableau', '경영지원');
+INSERT INTO Skill (SkillName, Category) VALUES ('회계 실무', '경영지원');
+INSERT INTO Skill (SkillName, Category) VALUES ('급여·4대보험', '경영지원');
+INSERT INTO Skill (SkillName, Category) VALUES ('노무 관리', '경영지원');
+INSERT INTO Skill (SkillName, Category) VALUES ('세무 신고', '경영지원');
+INSERT INTO Skill (SkillName, Category) VALUES ('계약 관리', '경영지원');
+INSERT INTO Skill (SkillName, Category) VALUES ('구매 관리', '경영지원');
+INSERT INTO Skill (SkillName, Category) VALUES ('문서 작성·보고', '기타');
+INSERT INTO Skill (SkillName, Category) VALUES ('발표', '기타');
+INSERT INTO Skill (SkillName, Category, Status, RequestedBy) VALUES ('CapCut', '디자인·편집', '검토중', '20200013');
+INSERT INTO Skill (SkillName, Category, Status, RequestedBy) VALUES ('Jupyter Notebook', '연구·분석', '검토중', '20220010');
+INSERT INTO Skill (SkillName, Category, Status, RequestedBy) VALUES ('자바스크립트', '언어', '검토중', '20260009');
 
 -- ============================================================
 -- 4. Customer / CustomerContact — 발주처와 고객평가를 하는 담당자
@@ -458,9 +521,13 @@ INSERT INTO Career (EmployeeID, CompanyName, StartDate, EndDate, RoleDescription
 
 -- ============================================================
 -- 6. EmployeeSkill — 직원 본인이 등록한 보유 기술
--- 정성우(신입)는 아직 미등록, 마케팅·경영관리 직원은 등록하지 않음
+-- 정성우(신입)는 아직 가입 전이라 미등록. 검토중 기술도 요청한 직원에게 연결
 -- ============================================================
 
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20110001', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20110001', SkillID FROM Skill WHERE SkillName = 'Power BI';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20110001', SkillID FROM Skill WHERE SkillName = '문서 작성·보고';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20110001', SkillID FROM Skill WHERE SkillName = '발표';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20110003', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20110003', SkillID FROM Skill WHERE SkillName = 'Jira';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20110003', SkillID FROM Skill WHERE SkillName = 'MyBatis';
@@ -477,10 +544,21 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120001', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120001', SkillID FROM Skill WHERE SkillName = '전자정부 표준프레임워크';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120002', SkillID FROM Skill WHERE SkillName = 'Docker';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120002', SkillID FROM Skill WHERE SkillName = 'Git';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120002', SkillID FROM Skill WHERE SkillName = 'MATLAB';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120002', SkillID FROM Skill WHERE SkillName = 'PostgreSQL';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120002', SkillID FROM Skill WHERE SkillName = 'PyTorch';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120002', SkillID FROM Skill WHERE SkillName = 'Python';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120002', SkillID FROM Skill WHERE SkillName = 'SPSS';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120002', SkillID FROM Skill WHERE SkillName = 'SQL';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120004', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120004', SkillID FROM Skill WHERE SkillName = '노무 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120004', SkillID FROM Skill WHERE SkillName = '더존 iCUBE';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120004', SkillID FROM Skill WHERE SkillName = '문서 작성·보고';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20120004', SkillID FROM Skill WHERE SkillName = '회계 실무';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130002', SkillID FROM Skill WHERE SkillName = 'Canva';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130002', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130002', SkillID FROM Skill WHERE SkillName = '구매 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130002', SkillID FROM Skill WHERE SkillName = '문서 작성·보고';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130003', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130003', SkillID FROM Skill WHERE SkillName = 'Jira';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130003', SkillID FROM Skill WHERE SkillName = 'MyBatis';
@@ -489,6 +567,26 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130003', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130003', SkillID FROM Skill WHERE SkillName = '데이터 모델링';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130003', SkillID FROM Skill WHERE SkillName = '요구사항 분석';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130003', SkillID FROM Skill WHERE SkillName = '전자정부 표준프레임워크';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130005', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130005', SkillID FROM Skill WHERE SkillName = 'Power BI';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130005', SkillID FROM Skill WHERE SkillName = '더존 iCUBE';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130005', SkillID FROM Skill WHERE SkillName = '세무 신고';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130005', SkillID FROM Skill WHERE SkillName = '회계 실무';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130006', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130006', SkillID FROM Skill WHERE SkillName = 'HubSpot';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130006', SkillID FROM Skill WHERE SkillName = '고객 관계 관리(CRM)';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130006', SkillID FROM Skill WHERE SkillName = '공공 입찰 대응';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20130006', SkillID FROM Skill WHERE SkillName = '발표';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140002', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140002', SkillID FROM Skill WHERE SkillName = 'Jira';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140002', SkillID FROM Skill WHERE SkillName = 'Power BI';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140002', SkillID FROM Skill WHERE SkillName = '계약 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140002', SkillID FROM Skill WHERE SkillName = '문서 작성·보고';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140003', SkillID FROM Skill WHERE SkillName = 'Canva';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140003', SkillID FROM Skill WHERE SkillName = 'Google Analytics 4';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140003', SkillID FROM Skill WHERE SkillName = 'Photoshop';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140003', SkillID FROM Skill WHERE SkillName = 'Premiere Pro';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140003', SkillID FROM Skill WHERE SkillName = '콘텐츠 기획';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140005', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140005', SkillID FROM Skill WHERE SkillName = 'Jira';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20140005', SkillID FROM Skill WHERE SkillName = 'MyBatis';
@@ -522,6 +620,11 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20150005', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20150005', SkillID FROM Skill WHERE SkillName = 'Tibero';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20150005', SkillID FROM Skill WHERE SkillName = '데이터 모델링';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20150005', SkillID FROM Skill WHERE SkillName = '요구사항 분석';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20150007', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20150007', SkillID FROM Skill WHERE SkillName = 'HubSpot';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20150007', SkillID FROM Skill WHERE SkillName = '고객 관계 관리(CRM)';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20150007', SkillID FROM Skill WHERE SkillName = '공공 입찰 대응';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20150007', SkillID FROM Skill WHERE SkillName = '발표';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20150008', SkillID FROM Skill WHERE SkillName = 'Git';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20150008', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20150008', SkillID FROM Skill WHERE SkillName = 'Jira';
@@ -550,6 +653,11 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160003', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160003', SkillID FROM Skill WHERE SkillName = 'Tibero';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160003', SkillID FROM Skill WHERE SkillName = '데이터 모델링';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160003', SkillID FROM Skill WHERE SkillName = '시큐어코딩';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160004', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160004', SkillID FROM Skill WHERE SkillName = '급여·4대보험';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160004', SkillID FROM Skill WHERE SkillName = '노무 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160004', SkillID FROM Skill WHERE SkillName = '더존 iCUBE';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160004', SkillID FROM Skill WHERE SkillName = '문서 작성·보고';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160005', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160005', SkillID FROM Skill WHERE SkillName = 'Jira';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160005', SkillID FROM Skill WHERE SkillName = 'MyBatis';
@@ -580,6 +688,8 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160009', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160009', SkillID FROM Skill WHERE SkillName = 'PostgreSQL';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160009', SkillID FROM Skill WHERE SkillName = 'PyTorch';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160009', SkillID FROM Skill WHERE SkillName = 'Python';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160009', SkillID FROM Skill WHERE SkillName = '정부 R&D 과제 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20160009', SkillID FROM Skill WHERE SkillName = '통계 분석';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170002', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170002', SkillID FROM Skill WHERE SkillName = 'Linux';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170002', SkillID FROM Skill WHERE SkillName = 'MyBatis';
@@ -613,9 +723,16 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170005', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170005', SkillID FROM Skill WHERE SkillName = '데이터 모델링';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170007', SkillID FROM Skill WHERE SkillName = 'Git';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170007', SkillID FROM Skill WHERE SkillName = 'Kubernetes';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170007', SkillID FROM Skill WHERE SkillName = 'MATLAB';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170007', SkillID FROM Skill WHERE SkillName = 'PyTorch';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170007', SkillID FROM Skill WHERE SkillName = 'Python';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170007', SkillID FROM Skill WHERE SkillName = 'SQL';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170007', SkillID FROM Skill WHERE SkillName = '통계 분석';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170008', SkillID FROM Skill WHERE SkillName = 'InDesign';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170008', SkillID FROM Skill WHERE SkillName = '공공 입찰 대응';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170008', SkillID FROM Skill WHERE SkillName = '문서 작성·보고';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170008', SkillID FROM Skill WHERE SkillName = '발표';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170008', SkillID FROM Skill WHERE SkillName = '제안서 작성';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170009', SkillID FROM Skill WHERE SkillName = 'Git';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170009', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170009', SkillID FROM Skill WHERE SkillName = 'JavaScript';
@@ -631,6 +748,10 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170010', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170010', SkillID FROM Skill WHERE SkillName = 'Jira';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170010', SkillID FROM Skill WHERE SkillName = 'Spring Boot';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170010', SkillID FROM Skill WHERE SkillName = '시큐어코딩';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170011', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170011', SkillID FROM Skill WHERE SkillName = '구매 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170011', SkillID FROM Skill WHERE SkillName = '더존 iCUBE';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20170011', SkillID FROM Skill WHERE SkillName = '문서 작성·보고';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180001', SkillID FROM Skill WHERE SkillName = 'Git';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180001', SkillID FROM Skill WHERE SkillName = 'JEUS';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180001', SkillID FROM Skill WHERE SkillName = 'JPA';
@@ -648,6 +769,11 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180002', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180002', SkillID FROM Skill WHERE SkillName = 'PostgreSQL';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180002', SkillID FROM Skill WHERE SkillName = 'Spring Boot';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180002', SkillID FROM Skill WHERE SkillName = '전자정부 표준프레임워크';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180004', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180004', SkillID FROM Skill WHERE SkillName = 'SAP';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180004', SkillID FROM Skill WHERE SkillName = '계약 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180004', SkillID FROM Skill WHERE SkillName = '구매 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180004', SkillID FROM Skill WHERE SkillName = '더존 iCUBE';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180005', SkillID FROM Skill WHERE SkillName = 'Dart';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180005', SkillID FROM Skill WHERE SkillName = 'Flutter';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180005', SkillID FROM Skill WHERE SkillName = 'Git';
@@ -668,6 +794,11 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180007', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180007', SkillID FROM Skill WHERE SkillName = 'Nexacro';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180007', SkillID FROM Skill WHERE SkillName = 'React';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180007', SkillID FROM Skill WHERE SkillName = 'TypeScript';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180009', SkillID FROM Skill WHERE SkillName = 'Illustrator';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180009', SkillID FROM Skill WHERE SkillName = '공공 입찰 대응';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180009', SkillID FROM Skill WHERE SkillName = '문서 작성·보고';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180009', SkillID FROM Skill WHERE SkillName = '발표';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180009', SkillID FROM Skill WHERE SkillName = '제안서 작성';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180011', SkillID FROM Skill WHERE SkillName = 'Git';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180011', SkillID FROM Skill WHERE SkillName = 'JavaScript';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20180011', SkillID FROM Skill WHERE SkillName = 'Jira';
@@ -683,8 +814,14 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190002', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190002', SkillID FROM Skill WHERE SkillName = 'Spring Boot';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190002', SkillID FROM Skill WHERE SkillName = 'Tibero';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190002', SkillID FROM Skill WHERE SkillName = '전자정부 표준프레임워크';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190003', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190003', SkillID FROM Skill WHERE SkillName = 'Jira';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190003', SkillID FROM Skill WHERE SkillName = 'Power BI';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190003', SkillID FROM Skill WHERE SkillName = '계약 관리';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190005', SkillID FROM Skill WHERE SkillName = 'Git';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190005', SkillID FROM Skill WHERE SkillName = 'Kubernetes';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190005', SkillID FROM Skill WHERE SkillName = 'LaTeX';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190005', SkillID FROM Skill WHERE SkillName = 'MATLAB';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190005', SkillID FROM Skill WHERE SkillName = 'PyTorch';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190005', SkillID FROM Skill WHERE SkillName = 'Python';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20190005', SkillID FROM Skill WHERE SkillName = 'SQL';
@@ -767,6 +904,10 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200006', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200006', SkillID FROM Skill WHERE SkillName = 'Spring Boot';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200006', SkillID FROM Skill WHERE SkillName = 'Tibero';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200006', SkillID FROM Skill WHERE SkillName = '요구사항 분석';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200007', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200007', SkillID FROM Skill WHERE SkillName = '급여·4대보험';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200007', SkillID FROM Skill WHERE SkillName = '노무 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200007', SkillID FROM Skill WHERE SkillName = '문서 작성·보고';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200009', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200009', SkillID FROM Skill WHERE SkillName = 'Linux';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200009', SkillID FROM Skill WHERE SkillName = 'MyBatis';
@@ -787,6 +928,11 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200012', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200012', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200012', SkillID FROM Skill WHERE SkillName = 'Jira';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200012', SkillID FROM Skill WHERE SkillName = 'Kotlin';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200013', SkillID FROM Skill WHERE SkillName = 'CapCut';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200013', SkillID FROM Skill WHERE SkillName = 'Google Analytics 4';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200013', SkillID FROM Skill WHERE SkillName = 'Photoshop';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200013', SkillID FROM Skill WHERE SkillName = '네이버 검색광고';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20200013', SkillID FROM Skill WHERE SkillName = '콘텐츠 기획';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210002', SkillID FROM Skill WHERE SkillName = 'Git';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210002', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210002', SkillID FROM Skill WHERE SkillName = 'Linux';
@@ -802,8 +948,10 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210004', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210004', SkillID FROM Skill WHERE SkillName = '데이터 모델링';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210006', SkillID FROM Skill WHERE SkillName = 'Docker';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210006', SkillID FROM Skill WHERE SkillName = 'Git';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210006', SkillID FROM Skill WHERE SkillName = 'MATLAB';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210006', SkillID FROM Skill WHERE SkillName = 'PyTorch';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210006', SkillID FROM Skill WHERE SkillName = 'Python';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210006', SkillID FROM Skill WHERE SkillName = '정부 R&D 과제 관리';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210008', SkillID FROM Skill WHERE SkillName = 'Docker';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210008', SkillID FROM Skill WHERE SkillName = 'Git';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210008', SkillID FROM Skill WHERE SkillName = 'JPA';
@@ -822,6 +970,9 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210010', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210010', SkillID FROM Skill WHERE SkillName = 'Spring Boot';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210010', SkillID FROM Skill WHERE SkillName = '시큐어코딩';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210010', SkillID FROM Skill WHERE SkillName = '전자정부 표준프레임워크';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210012', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210012', SkillID FROM Skill WHERE SkillName = '계약 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210012', SkillID FROM Skill WHERE SkillName = '문서 작성·보고';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210014', SkillID FROM Skill WHERE SkillName = 'Git';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210014', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210014', SkillID FROM Skill WHERE SkillName = 'MyBatis';
@@ -842,6 +993,10 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210016', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210016', SkillID FROM Skill WHERE SkillName = 'React';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210016', SkillID FROM Skill WHERE SkillName = 'Spring Boot';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210016', SkillID FROM Skill WHERE SkillName = 'TypeScript';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210017', SkillID FROM Skill WHERE SkillName = '고객 관계 관리(CRM)';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210017', SkillID FROM Skill WHERE SkillName = '공공 입찰 대응';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210017', SkillID FROM Skill WHERE SkillName = '발표';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20210017', SkillID FROM Skill WHERE SkillName = '제안서 작성';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220001', SkillID FROM Skill WHERE SkillName = 'JMeter';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220001', SkillID FROM Skill WHERE SkillName = 'Jira';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220001', SkillID FROM Skill WHERE SkillName = 'Oracle';
@@ -855,6 +1010,10 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220002', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220002', SkillID FROM Skill WHERE SkillName = 'Spring Boot';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220002', SkillID FROM Skill WHERE SkillName = 'TypeScript';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220002', SkillID FROM Skill WHERE SkillName = 'Vue.js';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220004', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220004', SkillID FROM Skill WHERE SkillName = 'SAP';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220004', SkillID FROM Skill WHERE SkillName = '더존 iCUBE';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220004', SkillID FROM Skill WHERE SkillName = '회계 실무';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220005', SkillID FROM Skill WHERE SkillName = 'Dart';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220005', SkillID FROM Skill WHERE SkillName = 'Flutter';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220005', SkillID FROM Skill WHERE SkillName = 'Git';
@@ -868,8 +1027,11 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220008', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220008', SkillID FROM Skill WHERE SkillName = 'Spring Boot';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220010', SkillID FROM Skill WHERE SkillName = 'Docker';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220010', SkillID FROM Skill WHERE SkillName = 'Git';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220010', SkillID FROM Skill WHERE SkillName = 'Jupyter Notebook';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220010', SkillID FROM Skill WHERE SkillName = 'PyTorch';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220010', SkillID FROM Skill WHERE SkillName = 'Python';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220010', SkillID FROM Skill WHERE SkillName = '정부 R&D 과제 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220010', SkillID FROM Skill WHERE SkillName = '특허 명세서 작성';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220012', SkillID FROM Skill WHERE SkillName = 'Git';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220012', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220012', SkillID FROM Skill WHERE SkillName = 'MyBatis';
@@ -883,6 +1045,10 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220014', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220014', SkillID FROM Skill WHERE SkillName = 'Nexacro';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220014', SkillID FROM Skill WHERE SkillName = 'React';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220014', SkillID FROM Skill WHERE SkillName = 'TypeScript';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220015', SkillID FROM Skill WHERE SkillName = 'After Effects';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220015', SkillID FROM Skill WHERE SkillName = 'Google Analytics 4';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220015', SkillID FROM Skill WHERE SkillName = 'Photoshop';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20220015', SkillID FROM Skill WHERE SkillName = '콘텐츠 기획';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230001', SkillID FROM Skill WHERE SkillName = 'JMeter';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230001', SkillID FROM Skill WHERE SkillName = 'Jira';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230001', SkillID FROM Skill WHERE SkillName = 'Oracle';
@@ -920,6 +1086,10 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230010', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230010', SkillID FROM Skill WHERE SkillName = 'Jira';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230010', SkillID FROM Skill WHERE SkillName = 'SQL';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230010', SkillID FROM Skill WHERE SkillName = 'Selenium';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230011', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230011', SkillID FROM Skill WHERE SkillName = 'SAP';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230011', SkillID FROM Skill WHERE SkillName = '계약 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230011', SkillID FROM Skill WHERE SkillName = '구매 관리';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230013', SkillID FROM Skill WHERE SkillName = 'Git';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230013', SkillID FROM Skill WHERE SkillName = 'JavaScript';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20230013', SkillID FROM Skill WHERE SkillName = 'Nexacro';
@@ -938,10 +1108,19 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240003', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240003', SkillID FROM Skill WHERE SkillName = 'MyBatis';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240003', SkillID FROM Skill WHERE SkillName = 'Oracle';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240003', SkillID FROM Skill WHERE SkillName = 'Spring Boot';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240005', SkillID FROM Skill WHERE SkillName = 'Illustrator';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240005', SkillID FROM Skill WHERE SkillName = '공공 입찰 대응';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240005', SkillID FROM Skill WHERE SkillName = '문서 작성·보고';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240005', SkillID FROM Skill WHERE SkillName = '제안서 작성';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240006', SkillID FROM Skill WHERE SkillName = 'Docker';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240006', SkillID FROM Skill WHERE SkillName = 'Git';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240006', SkillID FROM Skill WHERE SkillName = 'LaTeX';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240006', SkillID FROM Skill WHERE SkillName = 'PyTorch';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240006', SkillID FROM Skill WHERE SkillName = 'Python';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240006', SkillID FROM Skill WHERE SkillName = '통계 분석';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240008', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240008', SkillID FROM Skill WHERE SkillName = '구매 관리';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240008', SkillID FROM Skill WHERE SkillName = '더존 iCUBE';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240010', SkillID FROM Skill WHERE SkillName = 'Git';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240010', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20240010', SkillID FROM Skill WHERE SkillName = 'MyBatis';
@@ -982,6 +1161,10 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250007', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250007', SkillID FROM Skill WHERE SkillName = 'Python';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250007', SkillID FROM Skill WHERE SkillName = 'SQL';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250007', SkillID FROM Skill WHERE SkillName = '데이터 모델링';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250009', SkillID FROM Skill WHERE SkillName = 'Excel 고급';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250009', SkillID FROM Skill WHERE SkillName = '고객 관계 관리(CRM)';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250009', SkillID FROM Skill WHERE SkillName = '공공 입찰 대응';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250009', SkillID FROM Skill WHERE SkillName = '발표';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250010', SkillID FROM Skill WHERE SkillName = 'JMeter';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250010', SkillID FROM Skill WHERE SkillName = 'JavaScript';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250010', SkillID FROM Skill WHERE SkillName = 'Jira';
@@ -995,6 +1178,8 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250013', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250013', SkillID FROM Skill WHERE SkillName = 'PostgreSQL';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250013', SkillID FROM Skill WHERE SkillName = 'PyTorch';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250013', SkillID FROM Skill WHERE SkillName = 'Python';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250013', SkillID FROM Skill WHERE SkillName = 'TensorFlow';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250013', SkillID FROM Skill WHERE SkillName = '특허 명세서 작성';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250015', SkillID FROM Skill WHERE SkillName = 'Android';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250015', SkillID FROM Skill WHERE SkillName = 'Dart';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20250015', SkillID FROM Skill WHERE SkillName = 'Git';
@@ -1021,6 +1206,7 @@ INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20260006', SkillID FROM 
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20260009', SkillID FROM Skill WHERE SkillName = 'Java';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20260009', SkillID FROM Skill WHERE SkillName = 'MyBatis';
 INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20260009', SkillID FROM Skill WHERE SkillName = 'Spring Boot';
+INSERT INTO EmployeeSkill (EmployeeID, SkillID) SELECT '20260009', SkillID FROM Skill WHERE SkillName = '자바스크립트';
 
 -- ============================================================
 -- 7. Project — 52건 (상태는 저장하지 않고 날짜로 계산, AS-22)

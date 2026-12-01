@@ -114,15 +114,15 @@ WITH SeedCounts AS (
            108 AS ExpectedCount, COUNT(*) AS ActualCount
     FROM Employee
     UNION ALL
-    SELECT 'Skill', 40, COUNT(*) FROM Skill
+    SELECT 'Skill', 81, COUNT(*) FROM Skill
     UNION ALL
-    SELECT 'IdCounter', 4, COUNT(*) FROM IdCounter
+    SELECT 'IdCounter', 20, COUNT(*) FROM IdCounter
     UNION ALL
     SELECT 'Customer', 14, COUNT(*) FROM Customer
     UNION ALL
     SELECT 'Career', 96, COUNT(*) FROM Career
     UNION ALL
-    SELECT 'EmployeeSkill', 560, COUNT(*) FROM EmployeeSkill
+    SELECT 'EmployeeSkill', 683, COUNT(*) FROM EmployeeSkill
     UNION ALL
     SELECT 'CustomerContact', 26, COUNT(*) FROM CustomerContact
     UNION ALL
@@ -201,16 +201,63 @@ ORDER BY DeveloperCount DESC;
 
 
 -- ------------------------------------------------------------
--- C-3. Management accounts
+-- C-3. 권한별 계정
+-- 예상: 경영진 5 (임원) / 인사관리 2 (경영지원실 인사 담당, 경영관리 직군) / 나머지 일반직원
+-- ------------------------------------------------------------
+SELECT
+    AuthLevel,
+    EmployeeID,
+    EmployeeName,
+    JobGroup
+FROM Employee
+WHERE AuthLevel IN ('경영진', '인사관리')
+ORDER BY AuthLevel, EmployeeID;
+
+-- ------------------------------------------------------------
+-- C-3b. 사번만 발급되고 아직 회원가입하지 않은 직원
+-- 예상: 20260010 정성우 1명
 -- ------------------------------------------------------------
 SELECT
     EmployeeID,
     EmployeeName,
-    JobGroup,
-    AuthLevel
+    HireDate,
+    JobGroup
 FROM Employee
-WHERE AuthLevel = '경영진'
+WHERE LoginID IS NULL
 ORDER BY EmployeeID;
+
+-- ------------------------------------------------------------
+-- C-3c. 기술 분류별 개수와 검토 대기 기술
+-- 예상: 승인 78 / 검토중 3 (CapCut·Jupyter Notebook·자바스크립트)
+-- ------------------------------------------------------------
+SELECT
+    Category,
+    Status,
+    COUNT(*) AS SkillCount
+FROM Skill
+GROUP BY Category, Status
+ORDER BY Status, Category;
+
+SELECT
+    s.SkillName,
+    s.Category,
+    e.EmployeeName AS RequestedBy
+FROM Skill s
+JOIN Employee e
+  ON e.EmployeeID = s.RequestedBy
+WHERE s.Status = '검토중'
+ORDER BY s.SkillID;
+
+-- 직군별 기술 보유 인원 (예상: 정성우를 뺀 재직 직원 모두 1개 이상)
+SELECT
+    e.JobGroup,
+    COUNT(DISTINCT e.EmployeeID) AS EmployeesWithSkill
+FROM Employee e
+JOIN EmployeeSkill es
+  ON es.EmployeeID = e.EmployeeID
+WHERE e.EmploymentStatus = '재직'
+GROUP BY e.JobGroup
+ORDER BY e.JobGroup;
 
 
 -- ------------------------------------------------------------
@@ -519,13 +566,26 @@ ORDER BY ProjectID, EvaluationType;
 
 
 PROMPT ============================================================
-PROMPT [G] 프로젝트 채번 확인
+PROMPT [G] 프로젝트·직원 채번 확인
 PROMPT ============================================================
 
--- 예상: 프로젝트 / 2024 / 21, 2025 / 19, 2026 / 18, 2027 / 3
+-- 예상: 프로젝트 / 2024 / 21, 2025 / 26, 2026 / 18, 2027 / 3
+--       직원 2011~2026 16행 (연도별 기존 최대 순번)
 SELECT CounterType, CounterYear, LastNo
 FROM IdCounter
 ORDER BY CounterType, CounterYear;
+
+-- 직원 카운터가 기존 사번보다 뒤에 있어야 새 사번이 겹치지 않음 (예상: 0행)
+SELECT
+    SUBSTR(e.EmployeeID, 1, 4) AS HireYear,
+    MAX(TO_NUMBER(SUBSTR(e.EmployeeID, 5, 4))) AS MaxSeq,
+    c.LastNo
+FROM Employee e
+LEFT JOIN IdCounter c
+  ON c.CounterType = '직원'
+ AND c.CounterYear = TO_NUMBER(SUBSTR(e.EmployeeID, 1, 4))
+GROUP BY SUBSTR(e.EmployeeID, 1, 4), c.LastNo
+HAVING c.LastNo IS NULL OR c.LastNo < MAX(TO_NUMBER(SUBSTR(e.EmployeeID, 5, 4)));
 
 
 PROMPT ============================================================
@@ -660,6 +720,52 @@ BEGIN
     expect_duplicate('H-7', 'PM');
     expect_duplicate('H-8', '동료');
 
+    -- 계정은 이메일·비밀번호가 함께 있거나 함께 없어야 함
+    expect_violation(
+        'H-9',
+        q'[UPDATE Employee
+           SET Password = NULL
+           WHERE EmployeeID = '20150005']',
+        -2290,
+        'CK_Employee_Account'
+    );
+
+    -- 인사 권한은 경영관리 직군만 (20150005는 개발 직군)
+    expect_violation(
+        'H-10',
+        q'[UPDATE Employee
+           SET AuthLevel = '인사관리'
+           WHERE EmployeeID = '20150005']',
+        -2290,
+        'CK_Employee_HrRole'
+    );
+
+    -- 대소문자·공백만 다른 기술명은 같은 기술 (함수 기반 UNIQUE 인덱스)
+    expect_violation(
+        'H-11',
+        q'[INSERT INTO Skill (SkillName, Category) VALUES ('spring boot', '프레임워크')]',
+        -1,
+        'UQ_Skill_NormName'
+    );
+
+    expect_violation(
+        'H-12',
+        q'[INSERT INTO Skill (SkillName, Category, Status) VALUES ('새기술', '도구', '보류')]',
+        -2290,
+        'CK_Skill_Status'
+    );
+
+    -- 같은 채번 테이블이라도 프로젝트 순번은 3자리까지 (직원 순번 4자리는 NUMBER(4)가 막음)
+    expect_violation(
+        'H-13',
+        q'[UPDATE IdCounter
+           SET LastNo = 1000
+           WHERE CounterType = '프로젝트'
+             AND CounterYear = 2026]',
+        -2290,
+        'CK_IdCounter_LastNo'
+    );
+
     IF v_failures > 0 THEN
         RAISE_APPLICATION_ERROR(
             -20001,
@@ -667,7 +773,7 @@ BEGIN
         );
     END IF;
 
-    DBMS_OUTPUT.PUT_LINE('제약조건 테스트 8건이 모두 통과했습니다.');
+    DBMS_OUTPUT.PUT_LINE('제약조건 테스트 13건이 모두 통과했습니다.');
 END;
 /
 

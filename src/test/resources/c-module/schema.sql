@@ -19,7 +19,15 @@ CREATE TABLE Career (
 CREATE TABLE Skill (
  SkillID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  SkillName VARCHAR(50) NOT NULL UNIQUE, Category VARCHAR(10) NOT NULL,
- CHECK (Category IN ('언어','프레임워크','DBMS','도구','기타'))
+ Status VARCHAR(10) DEFAULT '승인' NOT NULL CHECK (Status IN ('승인','검토중')),
+ RequestedBy VARCHAR(8) REFERENCES Employee(EmployeeID),
+ CreatedAt DATE DEFAULT CURRENT_DATE NOT NULL,
+ CHECK (Category IN ('언어','프레임워크','DBMS','도구','디자인·편집','마케팅','연구·분석','경영지원','기타'))
+);
+CREATE TABLE EmployeeSkill (
+ EmployeeID VARCHAR(8) NOT NULL REFERENCES Employee(EmployeeID),
+ SkillID BIGINT NOT NULL REFERENCES Skill(SkillID),
+ PRIMARY KEY (EmployeeID, SkillID)
 );
 CREATE TABLE Customer (
  CustomerID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
