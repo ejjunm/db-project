@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.prampt.auth.dto.SignupRequest;
 import com.prampt.auth.dto.SignupVerifyRequest;
 import com.prampt.employee.dto.RegisterEmployeeRequest;
+import com.prampt.skill.dto.SkillDtos;
 import com.prampt.career.CareerPolicy;
 import com.prampt.career.CareerPolicy.Period;
 import com.prampt.common.BusinessException;
@@ -16,7 +17,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
-/** DB 없이 검사하는 입력 규칙 단위 테스트 (직원번호, 경력, 회원가입·직원 등록·인사정보 요청). */
+/** DB 없이 검사하는 입력 규칙 단위 테스트 (직원번호, 경력, 회원가입·직원 등록·인사정보 요청, 기술명). */
 class InputPolicyTest {
     private static final LocalDate HIRE = LocalDate.of(2026, 3, 2);
 
@@ -86,7 +87,17 @@ class InputPolicyTest {
         assertFalse("최고급".matches(CodeValues.TECH_GRADE));
         assertTrue("연구개발".matches(CodeValues.JOB_GROUP));
         assertTrue("인사관리".matches(CodeValues.AUTH_LEVEL));
+        assertTrue("디자인·편집".matches(CodeValues.SKILL_CATEGORY));
         assertFalse("관리자".matches(CodeValues.AUTH_LEVEL));
+    }
+
+    @Test void skillNameCleanedAndChecked() {
+        assertEquals("Spring Boot", SkillDtos.cleanName("  Spring   Boot "));
+        assertEquals("R", SkillDtos.cleanName("R"));
+        assertEquals("고객 관계 관리(CRM)", SkillDtos.cleanName("고객 관계 관리(CRM)"));
+        for (String bad : new String[]{null, "", "   ", "-Java", "Java<script>", "가".repeat(31)}) {
+            expect("SFR-002-03", HttpStatus.BAD_REQUEST, () -> SkillDtos.cleanName(bad));
+        }
     }
 
     @Test void registerEmployeeChecked() {

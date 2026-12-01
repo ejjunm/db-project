@@ -85,6 +85,71 @@ class CModuleIntegrationTest {
         mvc.perform(get("/api/skills?category=잘못된값").session(employee())).andExpect(status().isBadRequest());
     }
 
+    private MockHttpSession hr() { return session("20240004", "인사관리"); }
+
+    private long requestSkill(MockHttpSession who, String name, String category, String expectedStatus) throws Exception {
+        String body = mvc.perform(post("/api/me/skills/requests").session(who).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"skillName\":\"" + name + "\",\"category\":\"" + category + "\"}"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value(expectedStatus))
+            .andReturn().getResponse().getContentAsString();
+        return json.readTree(body).get("skillId").asLong();
+    }
+
+    @Test void requestedSkillIsPrivateUntilHrApproves() throws Exception {
+        long id = requestSkill(employee(), "  Premiere   Pro ", "디자인·편집", "검토중");
+        assertThat(jdbc.queryForObject("SELECT SkillName FROM Skill WHERE SkillID=?", String.class, id)).isEqualTo("Premiere Pro");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM EmployeeSkill WHERE EmployeeID='20240002' AND SkillID=?",
+            Integer.class, id)).isEqualTo(1);
+        mvc.perform(get("/api/skills").session(employee())).andExpect(jsonPath("$", hasSize(5)));   // 공용 목록엔 아직 없음
+        // 같은 이름(대소문자·공백 무시)을 다른 직원이 요청하면 같은 요청에 합류
+        assertThat(requestSkill(manager(), "premierepro", "디자인·편집", "검토중")).isEqualTo(id);
+        // 이미 승인된 기술이면 새로 만들지 않고 연결
+        mvc.perform(post("/api/me/skills/requests").session(employee()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"skillName\":\"JAVA\",\"category\":\"언어\"}"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.existing").value(true)).andExpect(jsonPath("$.skillName").value("Java"));
+
+        mvc.perform(get("/api/skills/requests").session(employee())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/skills/requests").session(hr())).andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].holderCount").value(2))
+            .andExpect(jsonPath("$[0].requestedByName").value("개발자"));
+        mvc.perform(patch("/api/skills/" + id).session(hr()).contentType(MediaType.APPLICATION_JSON).content("{\"approve\":true}"))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/skills").session(employee())).andExpect(jsonPath("$", hasSize(6)));
+    }
+
+    @Test void mergeMovesHoldersAndRemovesDuplicate() throws Exception {
+        long spring = jdbc.queryForObject("SELECT SkillID FROM Skill WHERE SkillName='Spring'", Long.class);
+        jdbc.update("INSERT INTO EmployeeSkill VALUES ('20240001', ?)", spring);
+        long alias = requestSkill(employee(), "스프링", "프레임워크", "검토중");
+        requestSkill(manager(), "스프링", "프레임워크", "검토중");   // 20240001은 Spring도 이미 가짐
+        mvc.perform(post("/api/skills/" + alias + "/merge").session(hr()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"targetSkillId\":" + spring + "}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.movedCount").value(1));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM Skill WHERE SkillID=?", Integer.class, alias)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM EmployeeSkill WHERE SkillID=?", Integer.class, spring)).isEqualTo(2);
+        // 보유자가 있는 승인 기술은 삭제하지 않음
+        mvc.perform(delete("/api/skills/" + spring).session(hr())).andExpect(status().isConflict());
+    }
+
+    @Test void pendingRequestsPerEmployeeAreLimited() throws Exception {
+        for (String name : new String[]{"A도구", "B도구", "C도구"}) requestSkill(employee(), name, "도구", "검토중");
+        mvc.perform(post("/api/me/skills/requests").session(employee()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"skillName\":\"D도구\",\"category\":\"도구\"}"))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SFR-002-03"));
+        long rejected = jdbc.queryForObject("SELECT SkillID FROM Skill WHERE SkillName='A도구'", Long.class);
+        mvc.perform(delete("/api/skills/" + rejected).session(hr())).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM EmployeeSkill WHERE SkillID=?", Integer.class, rejected)).isZero();
+    }
+
+    @Test void hrSeesEvaluationAndIncentiveButNotProjectOperations() throws Exception {
+        mvc.perform(get("/api/evaluations?projectId=P2026001").session(hr())).andExpect(status().isOk());
+        mvc.perform(get("/api/history/incentive").session(hr())).andExpect(status().isOk());
+        mvc.perform(get("/api/history/employees/20240002").session(hr())).andExpect(status().isOk());
+        mvc.perform(get("/api/customers").session(hr())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/history/assignments?date=2026-01-01").session(hr())).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/evaluations/1").session(hr())).andExpect(status().isForbidden());
+    }
+
     @Test void customerCreateReadUpdateUsesGeneratedIdAndChecksDuplicate() throws Exception {
         String body = mvc.perform(post("/api/customers").session(manager()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"customerName\":\" 새고객 \"}"))
