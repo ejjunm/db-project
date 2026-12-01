@@ -7,6 +7,7 @@ import DashboardPage from './pages/DashboardPage'
 import MyWorkspacePage from './pages/MyWorkspacePage'
 import PermissionManagementPage from './pages/PermissionManagementPage'
 import EmployeeRegisterPage from './pages/EmployeeRegisterPage'
+import SkillManagementPage from './pages/SkillManagementPage'
 import ProjectAssignmentsPage from './pages/ProjectAssignmentsPage'
 import ProjectCreatePage from './pages/ProjectCreatePage'
 import ProjectDetailPage from './pages/ProjectDetailPage'
@@ -72,6 +73,7 @@ export default function App() {
       <Route path="forbidden" element={<AccessDeniedPage user={user} />} />
       <Route path="admin/employees/new" element={allow(P.EMPLOYEE_REGISTER, <EmployeeRegisterPage />)} />
       <Route path="admin/permissions" element={allow(P.PERMISSION_MANAGE, <PermissionManagementPage user={user} permissions={permissions} />)} />
+      <Route path="admin/skills" element={allow(P.SKILL_MANAGE, <SkillManagementPage />)} />
       <Route path="admin/history" element={allow(P.HISTORY_MANAGE, <HistoryManagementPage permissions={permissions} />)} />
       <Route path="admin/incentive" element={allow(P.INCENTIVE_VIEW, <IncentivePage user={user} />)} />
       <Route path="customers" element={allow(P.CUSTOMER_MANAGE, <CustomersPage />)} />

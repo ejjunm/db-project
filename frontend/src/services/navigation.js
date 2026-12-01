@@ -20,6 +20,7 @@ export const MENU_GROUPS = [
   { label: '인력', items: [
     { to: '/admin/employees/new', label: '직원 등록', icon: 'badge', permission: PERMISSIONS.EMPLOYEE_REGISTER },
     { to: '/admin/permissions', label: '직원 검색·권한', icon: 'users', permission: PERMISSIONS.PERMISSION_MANAGE },
+    { to: '/admin/skills', label: '기술 관리', icon: 'tag', permission: PERMISSIONS.SKILL_MANAGE },
     { to: '/admin/history', label: '투입 이력 조회', icon: 'calendar', permission: PERMISSIONS.HISTORY_MANAGE },
   ] },
   { label: '평가·보고', items: [
