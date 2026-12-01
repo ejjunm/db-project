@@ -52,27 +52,12 @@ function WorkforcePanel({ summary, idle, showStaffing }) {
   </section>
 }
 
-// Executives can do all HR work too, so their dashboard also shows what is waiting on HR.
-function HrQueuePanel({ staff, requests, today }) {
-  const waiting = staff.filter((employee) => !employee.hasAccount)
-  const ungraded = staff.filter((employee) => employee.jobGroup === '개발' && !employee.techGrade && employee.hireDate <= today)
-  const items = [
-    ['가입 대기', `${waiting.length}명`, '/admin/employees/new'],
-    ['기술 요청 검토', `${requests.length}건`, '/admin/skills'],
-    ['기술등급 미부여 개발자', `${ungraded.length}명`, '/admin/permissions'],
-  ]
-  return <section className="panel side-panel"><h2>인사 처리 대기</h2>
-    <ul className="side-list">{items.map(([label, value, to]) => <li key={label}><div><strong><Link to={to}>{label}</Link></strong></div><em>{value}</em></li>)}</ul>
-  </section>
-}
-
 function ManagerDashboard({ user, today }) {
   const projects = useResource('/projects')
   const current = useResource(`/history/assignments${query({ date: today })}`)
   const staff = useResource(`/employees${query({ status: '재직' })}`)
   // Assignments overlapping the next 30 days, to tell who moves on to another project and who will be waiting.
   const upcoming = useResource(`/history/incentive${query({ from: today, to: addDays(today, 30) })}`)
-  const requests = useResource('/skills/requests')
   const header = <div className="page-header"><div><p className="eyebrow">OVERVIEW</p><h1>운영 현황</h1><p>{today} 기준 · {user.name}님, 수행 중인 프로젝트와 인력 투입 현황입니다.</p></div>
     <div className="header-actions"><Link className="button ghost" to="/admin/history?mode=date">날짜별 투입 조회</Link><Link className="button primary" to="/projects/new"><Icon name="plus" />새 프로젝트 등록</Link></div></div>
   return <section className="content-page">{header}
@@ -111,7 +96,6 @@ function ManagerDashboard({ user, today }) {
               {ending.length > 6 && <p className="side-more">외 {ending.length - 6}건</p>}
             </section>
             <WorkforcePanel summary={workforce} idle={idle} showStaffing />
-            {requests.data && <HrQueuePanel staff={staff.data} requests={requests.data} today={today} />}
           </aside>
         </div>
       </>

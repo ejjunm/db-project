@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { BrandMark } from '../layouts/MainLayout'
-import { authLabel, login, register, verifySignup } from '../services/auth'
+import { login, register, verifySignup } from '../services/auth'
 import { api, query } from '../services/api'
 import { passwordError } from '../services/domain'
 import { inviteCodeValue } from '../services/employeeForms'
@@ -11,15 +11,6 @@ const TITLES = {
   register: ['SIGN UP', '회원가입', '인사 담당자에게 받은 직원번호와 초대 코드로 본인 확인을 한 뒤 계정을 만듭니다.'],
   'forgot-password': ['PASSWORD', '비밀번호 초기화 안내', '비밀번호는 인사 담당자가 초기화합니다.'],
 }
-
-// One-click sign-in for the class demo. Shown on the dev server (npm run dev) or when VITE_DEMO_LOGIN=true;
-// a production build leaves it out so real users never see shared passwords.
-const DEMO_LOGIN = import.meta.env.DEV || import.meta.env.VITE_DEMO_LOGIN === 'true'
-const DEMO_ACCOUNTS = [
-  { role: '경영진', name: '전종훈', note: '사업본부장 · 전체 기능', email: 'jeonjonghoon@prampt.co.kr', password: 'Manager123!' },
-  { role: '인사관리', name: '문수연', note: '경영지원실 인사 · 직원 등록', email: 'moonsooyeon@prampt.co.kr', password: 'Employee123!' },
-  { role: '일반직원', name: '송기훈', note: '개발 · PM 평가 시연', email: 'songkihoon@prampt.co.kr', password: 'Employee123!' },
-]
 
 function AuthHero() {
   return <aside className="auth-hero">
@@ -69,14 +60,6 @@ export default function AuthPage({ mode, onLogin }) {
     try {
       setIdentity({ ...(await verifySignup(body)), inviteCode: body.inviteCode })
     } catch (failure) { setError(failure.message) } finally { setBusy(false) }
-  }
-  async function demoLogin(account) {
-    if (busy) return
-    setError(''); setNotice(''); setBusy(true)
-    try {
-      onLogin(await login(account.email, account.password))
-      navigate('/', { replace: true })
-    } catch (failure) { setError(failure.message); setBusy(false) }
   }
   async function submit(event) {
     event.preventDefault()
@@ -141,12 +124,6 @@ export default function AuthPage({ mode, onLogin }) {
               <label className="field">비밀번호<input type="password" name="password" autoComplete="current-password" required /></label>
               <button className="primary-button">{busy ? '처리 중…' : '로그인'}</button>
             </fieldset></form>}
-        {DEMO_LOGIN && mode === 'login' && <section className="demo-login" aria-label="시연용 계정">
-          <p className="demo-login-title">시연용 계정으로 바로 로그인</p>
-          <div className="demo-login-list">{DEMO_ACCOUNTS.map((account) => <button key={account.email} type="button" disabled={busy} onClick={() => demoLogin(account)}>
-            <span className="demo-role">{authLabel(account.role)}</span><strong>{account.name}</strong><small>{account.note}</small>
-          </button>)}</div>
-        </section>}
         <p className="auth-switch">{signup || forgot ? <Link to="/login">로그인으로 돌아가기</Link> : <><span>계정이 없으신가요?</span><Link to="/register">회원가입</Link><span className="dot">·</span><Link to="/forgot-password">비밀번호 찾기</Link></>}</p>
         {signup && !identity && <p className="auth-note">아직 직원번호·초대 코드를 받지 못했다면 인사 담당자에게 입사 등록을 요청해 주세요.</p>}
       </div>
